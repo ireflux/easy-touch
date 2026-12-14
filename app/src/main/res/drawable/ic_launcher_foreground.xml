@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Vector trace of the original EasyTouch launcher artwork (easytouch_297964.apk,
+     res/mipmap-xxxhdpi/ic_launcher.png): a grey-blue ring (#616A6F) around a white
+     button (#F3F3F3) on the #2E3539 base.
+
+     The original 192px artwork puts the ring's outer edge at 149/192 = 77.6% of
+     the icon. Android only guarantees the central 66dp of the 108dp adaptive-icon
+     layer, so the artwork is mapped to that 66dp safe zone instead of the 72dp
+     bleed area. That keeps the same 77.6% ring-to-icon ratio on 66dp masks and
+     adds breathing room on 72dp masks, where the previous 72dp foreground made
+     the ring appear oversized. Coordinates: 66dp * 149/192 / 2 = 25.61dp outer
+     radius, 66dp * 118/192 / 2 = 20.28dp white-button radius. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FF616A6F"
+        android:pathData="M54,54 m-25.61,0 a25.61,25.61 0 1 0 51.22,0 a25.61,25.61 0 1 0 -51.22,0 Z" />
+    <path
+        android:fillColor="#FFF3F3F3"
+        android:pathData="M54,54 m-20.28,0 a20.28,20.28 0 1 0 40.56,0 a20.28,20.28 0 1 0 -40.56,0 Z" />
+</vector>

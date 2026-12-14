@@ -1,0 +1,157 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">EasyTouch</string>
+
+    <string name="accessibility_service_label">EasyTouch 系统动作</string>
+    <string name="accessibility_service_description">允许悬浮面板执行主屏幕、返回、最近任务、通知栏、快捷设置、电源菜单、锁屏和截屏等系统动作。EasyTouch 不读取屏幕内容、不联网、不收集数据。</string>
+
+    <string name="notification_channel_name">悬浮面板</string>
+    <string name="notification_channel_description">让悬浮球可以在其他应用上显示。</string>
+    <string name="notification_title_running">悬浮面板运行中</string>
+    <string name="notification_title_hidden">悬浮球已隐藏</string>
+    <string name="notification_text_running">点击悬浮球打开快捷操作</string>
+    <string name="notification_text_hidden">使用「显示悬浮球」恢复</string>
+    <string name="notification_action_hide">隐藏悬浮球</string>
+    <string name="notification_action_show">显示悬浮球</string>
+    <string name="notification_action_stop">停止</string>
+
+    <string name="status_running">悬浮面板已开启</string>
+    <string name="status_stopped">悬浮面板已关闭</string>
+    <string name="status_subtitle_running">把球拖到屏幕边缘，轻点即可展开快捷操作。</string>
+    <string name="status_subtitle_stopped">开启后，常用操作只差一次点击。</string>
+    <string name="status_hidden">悬浮球已隐藏</string>
+    <string name="status_show_bubble">显示悬浮球</string>
+    <string name="status_app_foreground">离开 EasyTouch 后，悬浮球会显示出来。</string>
+    <string name="bubble_open_description">打开快捷操作</string>
+    <string name="bubble_close_description">关闭快捷操作</string>
+
+    <string name="permissions_title">权限</string>
+    <string name="permissions_subtitle">只申请面板真正需要的权限。</string>
+    <string name="permission_overlay_title">显示在其他应用上层</string>
+    <string name="permission_overlay_description">悬浮球运行所必需。</string>
+    <string name="permission_overlay_hint">允许显示在其他应用上层后才能开启悬浮面板。</string>
+    <string name="permission_accessibility_title">无障碍服务</string>
+    <string name="permission_accessibility_description">主屏幕、返回、最近任务、通知栏、快捷设置、锁屏和截屏所必需。</string>
+    <string name="permission_notifications_title">通知</string>
+    <string name="permission_notifications_description">显示悬浮面板的常驻通知。Android 13 及以上会请求此权限。</string>
+    <string name="permission_allow">允许</string>
+    <string name="permission_open_settings">去设置</string>
+    <string name="permission_granted">已开启</string>
+    <string name="permission_optional">可选</string>
+    <string name="permission_required">必需</string>
+
+    <string name="panel_section">面板</string>
+    <string name="panel_action_count">%1$d 个动作</string>
+    <string name="panel_edit">编辑面板</string>
+    <string name="panel_empty">面板还是空的，先添加几个动作吧。</string>
+    <string name="panel_hint">动作按此顺序排列，左右滑动切换页面。</string>
+
+    <string name="appearance_section">外观</string>
+    <string name="bubble_size">悬浮球大小</string>
+    <string name="bubble_size_value">%1$d dp</string>
+    <string name="percent_value">%1$d%%</string>
+    <string name="bubble_opacity">悬浮球透明度</string>
+    <string name="panel_opacity">面板透明度</string>
+    <string name="theme_title">主题</string>
+    <string name="theme_system">跟随系统</string>
+    <string name="theme_light">浅色</string>
+    <string name="theme_dark">深色</string>
+    <string name="dynamic_color">动态取色</string>
+    <string name="dynamic_color_description">在 Android 12 及以上使用壁纸颜色。</string>
+    <string name="dynamic_color_unavailable">当前 Android 版本不支持。</string>
+
+    <string name="behavior_section">行为</string>
+    <string name="smart_placement">智能定位</string>
+    <string name="smart_placement_description">让面板在悬浮球旁边展开。</string>
+    <string name="haptics">触感反馈</string>
+    <string name="haptics_description">点击和拖动时给出轻微反馈。</string>
+    <string name="long_press">长按动作</string>
+    <string name="long_press_description">设置长按悬浮球时执行的动作。</string>
+    <string name="long_press_none">无</string>
+
+    <string name="about_section">关于</string>
+    <string name="about_version">版本 %1$s</string>
+
+    <string name="editor_title">编辑面板</string>
+    <string name="editor_subtitle">最多选择 %1$d 个动作，修改会自动保存。</string>
+    <string name="editor_page">第 %1$d 页</string>
+    <string name="editor_add_action">添加动作</string>
+    <string name="editor_add_app">应用快捷方式</string>
+    <string name="editor_done">完成</string>
+    <string name="editor_reset">重置</string>
+    <string name="editor_reset_title">重置面板？</string>
+    <string name="editor_reset_message">将恢复默认的 16 个动作。</string>
+    <string name="editor_reset_confirm">重置</string>
+    <string name="editor_remove">删除</string>
+    <string name="editor_move_up">上移</string>
+    <string name="editor_move_down">下移</string>
+    <string name="editor_limit_reached">已达到 %1$d 个动作的上限。</string>
+    <string name="editor_empty">还没有动作</string>
+    <string name="editor_empty_description">添加一个动作，让面板真正有用。</string>
+    <string name="editor_close">关闭</string>
+    <string name="editor_saved">自动保存</string>
+    <string name="editor_app_missing">应用未安装</string>
+    <string name="editor_choose_app">选择应用</string>
+    <string name="editor_requires_accessibility">需要无障碍服务</string>
+    <string name="editor_action_sheet_title">添加动作</string>
+    <string name="editor_all_actions_added">所有内置动作都已添加。</string>
+
+    <string name="drawer_title">应用</string>
+    <string name="drawer_title_pick">选择应用</string>
+    <string name="drawer_search">搜索应用</string>
+    <string name="drawer_no_results">没有找到应用</string>
+    <string name="drawer_no_results_description">换个名字试试。</string>
+    <string name="drawer_loading">正在加载应用…</string>
+    <string name="drawer_app_count">%1$d 个应用</string>
+    <string name="drawer_close">关闭</string>
+    <string name="drawer_clear">清除</string>
+
+    <string name="panel_title">快捷操作</string>
+    <string name="panel_close">关闭</string>
+    <string name="panel_back">返回</string>
+    <string name="panel_accessibility_off">无障碍服务未开启，系统动作不可用。</string>
+    <string name="panel_accessibility_fix">去设置</string>
+
+    <string name="action_home">主屏幕</string>
+    <string name="action_back">返回</string>
+    <string name="action_recents">最近任务</string>
+    <string name="action_notifications">通知栏</string>
+    <string name="action_quick_settings">快捷设置</string>
+    <string name="action_power">电源菜单</string>
+    <string name="action_lock">锁定屏幕</string>
+    <string name="action_screenshot">截屏</string>
+    <string name="action_split_screen">分屏</string>
+    <string name="action_volume">音量</string>
+    <string name="action_brightness">亮度</string>
+    <string name="action_flashlight">手电筒</string>
+    <string name="action_apps">应用</string>
+    <string name="action_search">搜索应用</string>
+    <string name="action_wifi">Wi-Fi 设置</string>
+    <string name="action_bluetooth">蓝牙设置</string>
+    <string name="action_settings">设置</string>
+    <string name="action_hide">隐藏悬浮球</string>
+    <string name="action_app">应用</string>
+
+    <string name="volume_title">音量</string>
+    <string name="volume_media">媒体</string>
+    <string name="volume_ring">铃声</string>
+    <string name="volume_alarm">闹钟</string>
+    <string name="volume_call">通话</string>
+    <string name="volume_mute">静音%1$s</string>
+    <string name="volume_unmute">取消静音%1$s</string>
+
+    <string name="brightness_title">亮度</string>
+    <string name="brightness_auto">自动亮度</string>
+    <string name="brightness_permission">调节亮度需要授予「修改系统设置」权限。</string>
+    <string name="brightness_grant">授予权限</string>
+    <string name="brightness_value">%1$d%%</string>
+
+    <string name="error_accessibility_off">无障碍服务未开启。</string>
+    <string name="error_action_failed">动作执行失败。</string>
+    <string name="error_app_not_installed">应用未安装。</string>
+    <string name="error_no_flashlight">设备没有可用的闪光灯。</string>
+    <string name="error_volume_failed">无法调节音量。</string>
+    <string name="error_brightness_failed">无法调节亮度。</string>
+    <string name="error_settings_unavailable">无法打开系统设置。</string>
+    <string name="toast_bubble_hidden">悬浮球已隐藏，可打开 EasyTouch 或通过通知重新显示。</string>
+</resources>

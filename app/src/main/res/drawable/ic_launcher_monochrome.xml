@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Themed-icon silhouette of the original EasyTouch button. It follows the
+     same 66dp safe-zone geometry as ic_launcher_foreground (outer ring radius
+     25.61dp, inner radius 20.28dp), with a 1dp gap before the centre disc so the
+     themed icon keeps the ring-and-button silhouette instead of a solid blob. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M54,54 m-25.61,0 a25.61,25.61 0 1 0 51.22,0 a25.61,25.61 0 1 0 -51.22,0 Z M54,54 m-20.28,0 a20.28,20.28 0 1 0 40.56,0 a20.28,20.28 0 1 0 -40.56,0 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M54,54 m-19.28,0 a19.28,19.28 0 1 0 38.56,0 a19.28,19.28 0 1 0 -38.56,0 Z" />
+</vector>

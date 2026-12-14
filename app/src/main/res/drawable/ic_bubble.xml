@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Redrawn from easytouch_297964.apk res/drawable-xhdpi/btn_assistivetouch.png.
+     The original is a 96x96 white disc with a soft rim and drop shadow; this vector
+     reproduces its measured radial RGBA profile so it stays sharp at any bubble size. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <path android:pathData="M3,48a45,45 0 1,0 90,0a45,45 0 1,0 -90,0">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="48"
+                android:centerY="48"
+                android:gradientRadius="45"
+                android:type="radial">
+            <item android:color="#FFFFFFFF" android:offset="0.00000" />
+            <item android:color="#FEFEFEFE" android:offset="0.70000" />
+            <item android:color="#FAFBFBFB" android:offset="0.70556" />
+            <item android:color="#F3F5F5F5" android:offset="0.71111" />
+            <item android:color="#E7ECECEC" android:offset="0.71667" />
+            <item android:color="#D8DFDFDF" android:offset="0.72222" />
+            <item android:color="#C6D0D0D0" android:offset="0.72778" />
+            <item android:color="#B6C2C2C2" android:offset="0.73333" />
+            <item android:color="#A8B8B8B8" android:offset="0.73889" />
+            <item android:color="#9FB2B2B2" android:offset="0.74444" />
+            <item android:color="#9AB1B1B1" android:offset="0.75000" />
+            <item android:color="#97B4B4B4" android:offset="0.75556" />
+            <item android:color="#95B7B7B7" android:offset="0.76111" />
+            <item android:color="#94BBBBBB" android:offset="0.76667" />
+            <item android:color="#93BEBEBE" android:offset="0.77222" />
+            <item android:color="#91C2C2C2" android:offset="0.77778" />
+            <item android:color="#90C6C6C6" android:offset="0.78333" />
+            <item android:color="#8FCACACA" android:offset="0.78889" />
+            <item android:color="#8ECDCDCD" android:offset="0.79444" />
+            <item android:color="#8DD1D1D1" android:offset="0.80000" />
+            <item android:color="#8BD4D4D4" android:offset="0.80556" />
+            <item android:color="#88D5D5D5" android:offset="0.81111" />
+            <item android:color="#82D2D2D2" android:offset="0.81667" />
+            <item android:color="#76C7C7C7" android:offset="0.82222" />
+            <item android:color="#65B1B1B1" android:offset="0.82778" />
+            <item android:color="#52919191" android:offset="0.83333" />
+            <item android:color="#3F686868" android:offset="0.83889" />
+            <item android:color="#2F3F3F3F" android:offset="0.84444" />
+            <item android:color="#241F1F1F" android:offset="0.85000" />
+            <item android:color="#1C0A0A0A" android:offset="0.85556" />
+            <item android:color="#18020202" android:offset="0.86111" />
+            <item android:color="#16000000" android:offset="0.86667" />
+            <item android:color="#0E000000" android:offset="0.88889" />
+            <item android:color="#08000000" android:offset="0.91111" />
+            <item android:color="#04000000" android:offset="0.93333" />
+            <item android:color="#02000000" android:offset="0.95556" />
+            <item android:color="#01000000" android:offset="0.97778" />
+            <item android:color="#00000000" android:offset="1.00000" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>

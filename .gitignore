@@ -1,0 +1,39 @@
+# Gradle & build outputs
+.gradle/
+.kotlin/
+build/
+captures/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.idsig
+
+# Local SDK / signing configuration
+local.properties
+*.jks
+*.keystore
+*.p12
+*.pfx
+keystore.properties
+signing.properties
+
+# IDE & editor files
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.fleet/
+
+# OS / tooling noise
+.DS_Store
+Thumbs.db
+*.log
+*.hprof
+
+# Local release artifacts — distribute APKs via GitHub Releases
+dist/
+
+# Reverse-engineered artifacts of the original proprietary APK — never publish
+analysis/
