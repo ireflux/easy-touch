@@ -69,7 +69,7 @@ There is **no INTERNET permission**, no CAMERA, no storage, no contacts, no loca
 
 Emulator: Android Emulator 37.3.10, API 36 google_apis x86_64 system image, Pixel 6 AVD, 1080×2400 @ 420 dpi, KVM, software GPU.
 
-The signed release was installed and exercised. Verified with runtime screenshots (see `docs/screenshots/`):
+The signed release was installed and exercised. Verified with runtime screenshots:
 
 - **Main screen** (`home.png`): Material 3 large top bar, dynamic color status card, all three permissions On, 16-action preview, Edit panel button; no clipping at 1080×2400.
 - **Floating bubble** (`bubble.png`): appears at the right screen edge after leaving EasyTouch; correct size, tonal color, four-dot glyph and shadow; no launcher overlap.

@@ -2,12 +2,6 @@
 
 An offline, ad-free floating quick-action panel for Android, reimplemented with Kotlin, Jetpack Compose and Material 3.
 
-| Main screen | Floating panel |
-| --- | --- |
-| ![Main screen](docs/screenshots/main.png) | ![Floating panel](docs/screenshots/panel.png) |
-
-> The screenshots above are from an earlier build (v1.0 / v1.1). Current builds use the original-style ring/button launcher icon and white-disc floating bubble; previews are in [`docs/icon-preview/`](docs/icon-preview/).
-
 ## Features
 
 - Kotlin + Jetpack Compose + Material 3 (Material You dynamic color on supported devices)
@@ -40,11 +34,37 @@ Requirements:
 # Unit tests and lint
 ./gradlew :app:testDebugUnitTest :app:lintDebug
 
-# Minified unsigned release -> app/build/outputs/apk/release/app-release-unsigned.apk
+# Minified release -> app/build/outputs/apk/release/ (app-release.apk when signed, app-release-unsigned.apk otherwise)
 ./gradlew :app:assembleRelease
 ```
 
-Release builds are unsigned; sign them with your own release key before distributing.
+Local release builds are unsigned unless the signing environment variables (`RELEASE_KEYSTORE_PATH`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD`) are set. CI release builds are signed with repository secrets — see [Releasing](#releasing).
+
+## Releasing
+
+Pushing a tag matching `v*` (for example `v1.2.3`) triggers [`.github/workflows/release.yml`](.github/workflows/release.yml), which:
+
+1. Runs unit tests and builds the R8-minified, resource-shrunk release APK.
+2. Verifies the APK signature and renames it to `EasyTouch-<version>.apk`.
+3. Generates `SHA256SUMS.txt` and publishes a GitHub Release with auto-generated release notes.
+
+Configure the signing secrets in **Settings → Secrets and variables → Actions**:
+
+| Secret | Description |
+| --- | --- |
+| `RELEASE_KEYSTORE_BASE64` | Base64-encoded release keystore file |
+| `RELEASE_KEYSTORE_PASSWORD` | Keystore password |
+| `RELEASE_KEY_ALIAS` | Key alias |
+| `RELEASE_KEY_PASSWORD` | Key password |
+
+To create a keystore and encode it:
+
+```bash
+keytool -genkeypair -v -keystore release.jks -alias easytouch -keyalg RSA -keysize 4096 -validity 10000
+base64 -w0 release.jks
+```
+
+Keep `release.jks` local — `*.jks` is git-ignored. Bump `versionCode` and `versionName` in [`app/build.gradle.kts`](app/build.gradle.kts) before pushing the tag.
 
 ## Usage
 
@@ -74,6 +94,9 @@ There is **no** `INTERNET` permission, no third-party SDK, and no data collectio
 
 ```
 .
+├── .github/
+│   └── workflows/
+│       └── release.yml                     # tag-triggered release build and publish
 ├── app/
 │   ├── src/main/java/dev/luna/easytouch/   # Kotlin sources (overlay, actions, data, UI)
 │   ├── src/main/res/                       # resources, vector icons and strings
@@ -83,14 +106,14 @@ There is **no** `INTERNET` permission, no third-party SDK, and no data collectio
 │   ├── DESIGN.md                           # product and interaction specification
 │   ├── ANALYSIS.md                         # analysis of the original APK and design decisions
 │   ├── VERIFICATION.md                     # build, test and verification reports
-│   ├── icon-preview/                       # launcher icon and bubble previews
-│   └── screenshots/                        # app screenshots
+│   └── icon-preview/                       # launcher icon and bubble previews
 ├── gradle/
 │   ├── libs.versions.toml                  # dependency version catalog
 │   └── wrapper/                            # Gradle wrapper
 ├── build.gradle.kts
 ├── settings.gradle.kts
 ├── gradle.properties
+├── LICENSE
 └── README.md
 ```
 
@@ -110,3 +133,7 @@ Generated or local-only content is ignored by Git: `local.properties`, build dir
 ## Disclaimer
 
 This is an unofficial, independent reimplementation for personal and educational use. It is not affiliated with, endorsed by, or connected to the original EasyTouch developer. "EasyTouch" and the original app's name and artwork belong to their respective owners. No original APK or reverse-engineered code is distributed in this repository; the launcher icon and floating bubble are vector redraws inspired by the original app's artwork.
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).

@@ -5,6 +5,14 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+val releaseSigningEnv = listOf(
+    "RELEASE_KEYSTORE_PATH",
+    "RELEASE_KEYSTORE_PASSWORD",
+    "RELEASE_KEY_ALIAS",
+    "RELEASE_KEY_PASSWORD"
+).associateWith { System.getenv(it) }
+val hasReleaseSigning = releaseSigningEnv.values.all { !it.isNullOrBlank() }
+
 android {
     namespace = "dev.luna.easytouch"
     compileSdk = 36
@@ -17,6 +25,17 @@ android {
         versionName = "1.2.2"
     }
 
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(releaseSigningEnv.getValue("RELEASE_KEYSTORE_PATH")!!)
+                storePassword = releaseSigningEnv.getValue("RELEASE_KEYSTORE_PASSWORD")
+                keyAlias = releaseSigningEnv.getValue("RELEASE_KEY_ALIAS")
+                keyPassword = releaseSigningEnv.getValue("RELEASE_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -25,6 +44,9 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 
