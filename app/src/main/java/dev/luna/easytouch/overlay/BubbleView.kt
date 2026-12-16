@@ -3,9 +3,12 @@ package dev.luna.easytouch.overlay
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.drawable.Drawable
+import android.os.Bundle
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.core.content.ContextCompat
 import dev.luna.easytouch.R
 import kotlin.math.hypot
@@ -141,9 +144,26 @@ class BubbleView(context: Context) : View(context) {
 
     override fun performClick(): Boolean {
         super.performClick()
-        if (hapticsEnabled) performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK)
+        if (hapticsEnabled) performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
         onTap?.invoke()
         return true
+    }
+
+    override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
+        super.onInitializeAccessibilityNodeInfo(info)
+        if (onLongPress != null) {
+            info.isLongClickable = true
+            info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_LONG_CLICK)
+        }
+    }
+
+    override fun performAccessibilityAction(action: Int, arguments: Bundle?): Boolean {
+        if (action == AccessibilityNodeInfo.ACTION_LONG_CLICK && onLongPress != null) {
+            if (hapticsEnabled) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            onLongPress?.invoke()
+            return true
+        }
+        return super.performAccessibilityAction(action, arguments)
     }
 
     override fun onDetachedFromWindow() {

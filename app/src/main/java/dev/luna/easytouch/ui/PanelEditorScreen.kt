@@ -1,6 +1,13 @@
 package dev.luna.easytouch.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -47,6 +54,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -59,28 +67,35 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.luna.easytouch.R
 import dev.luna.easytouch.actions.ActionSpec
 import dev.luna.easytouch.actions.Actions
-import dev.luna.easytouch.data.ACTION_APP
+import dev.luna.easytouch.data.ActionIds
 import dev.luna.easytouch.data.ACTIONS_PER_PAGE
 import dev.luna.easytouch.data.AppSettings
 import dev.luna.easytouch.data.DefaultPanel
 import dev.luna.easytouch.data.MAX_PANEL_ITEMS
 import dev.luna.easytouch.data.PanelItem
 import dev.luna.easytouch.util.AppIconCache
+import dev.luna.easytouch.util.AppMetadata
 import dev.luna.easytouch.util.AppRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PanelEditorScreen(
     settings: AppSettings,
     onBack: () -> Unit,
-    onItemsChange: (List<PanelItem>) -> Unit,
+    onUpdateItems: (transform: (List<PanelItem>) -> List<PanelItem>) -> Unit,
 ) {
     val items = settings.panelItems
     var showResetDialog by rememberSaveable { mutableStateOf(false) }
@@ -98,22 +113,30 @@ fun PanelEditorScreen(
     }
 
     fun addApp(packageName: String) {
-        if (items.size >= MAX_PANEL_ITEMS) return
-        if (items.any { it.action == ACTION_APP && it.arg == packageName }) return
-        onItemsChange(items + PanelItem(ACTION_APP, packageName))
+        onUpdateItems { current ->
+            if (current.size >= MAX_PANEL_ITEMS) return@onUpdateItems current
+            if (current.any { it.action == ActionIds.APP && it.arg == packageName }) {
+                return@onUpdateItems current
+            }
+            current + PanelItem(ActionIds.APP, packageName)
+        }
     }
 
     fun move(from: Int, to: Int) {
-        if (to !in items.indices || from !in items.indices) return
-        val mutable = items.toMutableList()
-        val value = mutable.removeAt(from)
-        mutable.add(to, value)
-        onItemsChange(mutable)
+        onUpdateItems { current ->
+            if (to !in current.indices || from !in current.indices) return@onUpdateItems current
+            val mutable = current.toMutableList()
+            val value = mutable.removeAt(from)
+            mutable.add(to, value)
+            mutable
+        }
     }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 840.dp
+        val modalOpen = showAddSheet || showAppPicker || showResetDialog
         Scaffold(
+            modifier = if (modalOpen) Modifier.clearAndSetSemantics { } else Modifier,
             containerColor = MaterialTheme.colorScheme.background,
             topBar = {
                 if (wide) {
@@ -196,7 +219,11 @@ fun PanelEditorScreen(
                     item {
                         Column(Modifier.padding(horizontal = 4.dp, vertical = 4.dp)) {
                             Text(
-                                text = stringResource(R.string.editor_subtitle, MAX_PANEL_ITEMS),
+                                text = pluralStringResource(
+                                    R.plurals.editor_subtitle,
+                                    MAX_PANEL_ITEMS,
+                                    MAX_PANEL_ITEMS,
+                                ),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -260,9 +287,13 @@ fun PanelEditorScreen(
                                 onMoveUp = { move(index, index - 1) },
                                 onMoveDown = { move(index, index + 1) },
                                 onRemove = {
-                                    onItemsChange(
-                                        items.filterIndexed { itemIndex, _ -> itemIndex != index }
-                                    )
+                                    onUpdateItems { current ->
+                                        if (index !in current.indices) {
+                                            current
+                                        } else {
+                                            current.filterIndexed { itemIndex, _ -> itemIndex != index }
+                                        }
+                                    }
                                 },
                             )
                         }
@@ -286,8 +317,9 @@ fun PanelEditorScreen(
                         if (!canAdd) {
                             Spacer(Modifier.height(6.dp))
                             Text(
-                                text = stringResource(
-                                    R.string.editor_limit_reached,
+                                text = pluralStringResource(
+                                    R.plurals.editor_limit_reached,
+                                    MAX_PANEL_ITEMS,
                                     MAX_PANEL_ITEMS,
                                 ),
                                 style = MaterialTheme.typography.labelMedium,
@@ -299,14 +331,23 @@ fun PanelEditorScreen(
             }
         }
 
-        if (showAddSheet) {
+        AnimatedVisibility(
+            visible = showAddSheet,
+            modifier = Modifier.fillMaxSize(),
+            enter = fadeIn(tween(160)),
+            exit = fadeOut(tween(120)),
+        ) {
             AddActionSheetOverlay(
                 items = items,
                 canAdd = canAdd,
                 onDismiss = { showAddSheet = false },
                 onAddBuiltIn = { spec ->
-                    if (items.size < MAX_PANEL_ITEMS) {
-                        onItemsChange(items + PanelItem(spec.id))
+                    onUpdateItems { current ->
+                        if (current.size >= MAX_PANEL_ITEMS || current.any { it.action == spec.id }) {
+                            current
+                        } else {
+                            current + PanelItem(spec.id)
+                        }
                     }
                     showAddSheet = false
                 },
@@ -317,7 +358,12 @@ fun PanelEditorScreen(
             )
         }
 
-        if (showAppPicker) {
+        AnimatedVisibility(
+            visible = showAppPicker,
+            modifier = Modifier.fillMaxSize(),
+            enter = fadeIn(tween(120)),
+            exit = fadeOut(tween(140)),
+        ) {
             AppDrawerScreen(
                 pickMode = true,
                 onClose = { showAppPicker = false },
@@ -328,11 +374,16 @@ fun PanelEditorScreen(
             )
         }
 
-        if (showResetDialog) {
+        AnimatedVisibility(
+            visible = showResetDialog,
+            modifier = Modifier.fillMaxSize(),
+            enter = fadeIn(tween(160)) + scaleIn(initialScale = 0.94f, animationSpec = tween(180)),
+            exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.96f, animationSpec = tween(120)),
+        ) {
             ResetDialogOverlay(
                 onDismiss = { showResetDialog = false },
                 onConfirm = {
-                    onItemsChange(DefaultPanel.items)
+                    onUpdateItems { DefaultPanel.items }
                     showResetDialog = false
                 },
             )
@@ -348,6 +399,8 @@ private fun AddActionSheetOverlay(
     onAddBuiltIn: (ActionSpec) -> Unit,
     onAddApp: () -> Unit,
 ) {
+    var sheetVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { sheetVisible = true }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val sheetMaxHeight = (maxHeight * 0.82f - 96.dp).coerceAtLeast(180.dp)
         Box(
@@ -360,29 +413,41 @@ private fun AddActionSheetOverlay(
                     onClick = onDismiss,
                 ),
         )
-        Surface(
+        val sheetTitle = stringResource(R.string.editor_action_sheet_title)
+        AnimatedVisibility(
+            visible = sheetVisible,
+            enter = slideInVertically(
+                initialOffsetY = { it },
+                animationSpec = tween(220),
+            ) + fadeIn(tween(160)),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .widthIn(max = 720.dp)
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = {},
-                ),
-            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            tonalElevation = 3.dp,
-            shadowElevation = 16.dp,
+                .fillMaxWidth(),
         ) {
-            AddActionSheet(
-                items = items,
-                canAdd = canAdd,
-                maxHeight = sheetMaxHeight,
-                onAddBuiltIn = onAddBuiltIn,
-                onAddApp = onAddApp,
-            )
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .semantics { paneTitle = sheetTitle }
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {},
+                    ),
+                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                tonalElevation = 3.dp,
+                shadowElevation = 16.dp,
+            ) {
+                AddActionSheet(
+                    items = items,
+                    canAdd = canAdd,
+                    maxHeight = sheetMaxHeight,
+                    onAddBuiltIn = onAddBuiltIn,
+                    onAddApp = onAddApp,
+                )
+            }
         }
     }
 }
@@ -403,11 +468,13 @@ private fun ResetDialogOverlay(
             ),
         contentAlignment = Alignment.Center,
     ) {
+        val resetTitle = stringResource(R.string.editor_reset_title)
         Surface(
             modifier = Modifier
                 .padding(24.dp)
                 .widthIn(max = 420.dp)
                 .fillMaxWidth()
+                .semantics { paneTitle = resetTitle }
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -458,13 +525,20 @@ private fun EditorRow(
 ) {
     val context = LocalContext.current
     val spec = Actions.find(item.action)
-    val isApp = spec == null && item.action == ACTION_APP
-    val appLabel = remember(item.arg, isApp) {
-        if (isApp) item.arg?.let { AppRepository.labelFor(context, it) } else null
+    val isApp = spec == null && item.action == ActionIds.APP
+    val appInfo by produceState<AppMetadata?>(
+        initialValue = if (isApp) item.arg?.let { AppRepository.peekMetadata(it) } else null,
+        item.arg,
+        isApp,
+    ) {
+        if (value == null && isApp) {
+            value = item.arg?.let { packageName ->
+                withContext(Dispatchers.IO) { AppRepository.metadata(context, packageName) }
+            }
+        }
     }
-    val installed = remember(item.arg, isApp) {
-        if (isApp) item.arg?.let { AppRepository.isInstalled(context, it) } ?: false else true
-    }
+    val appLabel = appInfo?.label
+    val installed = if (isApp) appInfo?.installed ?: true else true
     val label = spec?.let { stringResource(it.labelRes) } ?: appLabel
         ?: stringResource(R.string.action_app)
     val supporting = when {
@@ -472,8 +546,14 @@ private fun EditorRow(
         spec?.requiresAccessibility == true -> stringResource(R.string.editor_requires_accessibility)
         else -> null
     }
-    val appIcon by produceState<ImageBitmap?>(initialValue = null, item.arg, isApp) {
-        value = if (isApp) item.arg?.let { AppIconCache.load(context, it) } else null
+    val appIcon by produceState<ImageBitmap?>(
+        initialValue = if (isApp) item.arg?.let { AppIconCache.peek(it) } else null,
+        item.arg,
+        isApp,
+    ) {
+        if (value == null && isApp) {
+            value = item.arg?.let { AppIconCache.load(context, it) }
+        }
     }
 
     Card(shape = MaterialTheme.shapes.medium) {

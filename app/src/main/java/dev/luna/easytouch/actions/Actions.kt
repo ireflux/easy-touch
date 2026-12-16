@@ -1,9 +1,11 @@
 package dev.luna.easytouch.actions
 
+import android.accessibilityservice.AccessibilityService
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.Brightness6
 import androidx.compose.material.icons.rounded.FlashlightOn
@@ -17,10 +19,10 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Splitscreen
 import androidx.compose.material.icons.rounded.VisibilityOff
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.ui.graphics.vector.ImageVector
 import dev.luna.easytouch.R
+import dev.luna.easytouch.data.ActionIds
 
 enum class ActionType {
     SYSTEM,
@@ -40,47 +42,130 @@ data class ActionSpec(
     @param:StringRes val labelRes: Int,
     val icon: ImageVector,
     val type: ActionType,
-    val requiresAccessibility: Boolean = false,
-)
+    val globalAction: Int? = null,
+    val keepPanelOpen: Boolean = false,
+) {
+    val requiresAccessibility: Boolean get() = globalAction != null
+}
 
 object Actions {
-    val home = ActionSpec("home", R.string.action_home, Icons.Rounded.Home, ActionType.SYSTEM, true)
-    val back = ActionSpec("back", R.string.action_back, Icons.AutoMirrored.Rounded.ArrowBack, ActionType.SYSTEM, true)
-    val recents = ActionSpec("recents", R.string.action_recents, Icons.Rounded.History, ActionType.SYSTEM, true)
+    val home = ActionSpec(
+        ActionIds.HOME,
+        R.string.action_home,
+        Icons.Rounded.Home,
+        ActionType.SYSTEM,
+        AccessibilityService.GLOBAL_ACTION_HOME,
+    )
+    val back = ActionSpec(
+        ActionIds.BACK,
+        R.string.action_back,
+        Icons.AutoMirrored.Rounded.ArrowBack,
+        ActionType.SYSTEM,
+        AccessibilityService.GLOBAL_ACTION_BACK,
+        keepPanelOpen = true,
+    )
+    val recents = ActionSpec(
+        ActionIds.RECENTS,
+        R.string.action_recents,
+        Icons.Rounded.History,
+        ActionType.SYSTEM,
+        AccessibilityService.GLOBAL_ACTION_RECENTS,
+    )
     val notifications = ActionSpec(
-        "notifications", R.string.action_notifications, Icons.Rounded.Notifications, ActionType.SYSTEM, true
+        ActionIds.NOTIFICATIONS,
+        R.string.action_notifications,
+        Icons.Rounded.Notifications,
+        ActionType.SYSTEM,
+        AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS,
     )
     val quickSettings = ActionSpec(
-        "quick_settings", R.string.action_quick_settings, Icons.Rounded.Settings, ActionType.SYSTEM, true
+        ActionIds.QUICK_SETTINGS,
+        R.string.action_quick_settings,
+        Icons.Rounded.Settings,
+        ActionType.SYSTEM,
+        AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS,
     )
     val power = ActionSpec(
-        "power", R.string.action_power, Icons.Rounded.PowerSettingsNew, ActionType.SYSTEM, true
+        ActionIds.POWER,
+        R.string.action_power,
+        Icons.Rounded.PowerSettingsNew,
+        ActionType.SYSTEM,
+        AccessibilityService.GLOBAL_ACTION_POWER_DIALOG,
     )
-    val lock = ActionSpec("lock", R.string.action_lock, Icons.Rounded.Lock, ActionType.SYSTEM, true)
+    val lock = ActionSpec(
+        ActionIds.LOCK,
+        R.string.action_lock,
+        Icons.Rounded.Lock,
+        ActionType.SYSTEM,
+        AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN,
+    )
     val screenshot = ActionSpec(
-        "screenshot", R.string.action_screenshot, Icons.Rounded.Screenshot, ActionType.SYSTEM, true
+        ActionIds.SCREENSHOT,
+        R.string.action_screenshot,
+        Icons.Rounded.Screenshot,
+        ActionType.SYSTEM,
+        AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT,
     )
     val splitScreen = ActionSpec(
-        "split_screen", R.string.action_split_screen, Icons.Rounded.Splitscreen, ActionType.SYSTEM, true
+        ActionIds.SPLIT_SCREEN,
+        R.string.action_split_screen,
+        Icons.Rounded.Splitscreen,
+        ActionType.SYSTEM,
+        AccessibilityService.GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN,
     )
-    val volume = ActionSpec("volume", R.string.action_volume, Icons.AutoMirrored.Rounded.VolumeUp, ActionType.VOLUME)
+    val volume = ActionSpec(
+        ActionIds.VOLUME,
+        R.string.action_volume,
+        Icons.AutoMirrored.Rounded.VolumeUp,
+        ActionType.VOLUME,
+    )
     val brightness = ActionSpec(
-        "brightness", R.string.action_brightness, Icons.Rounded.Brightness6, ActionType.BRIGHTNESS
+        ActionIds.BRIGHTNESS,
+        R.string.action_brightness,
+        Icons.Rounded.Brightness6,
+        ActionType.BRIGHTNESS,
     )
     val flashlight = ActionSpec(
-        "flashlight", R.string.action_flashlight, Icons.Rounded.FlashlightOn, ActionType.FLASHLIGHT
+        ActionIds.FLASHLIGHT,
+        R.string.action_flashlight,
+        Icons.Rounded.FlashlightOn,
+        ActionType.FLASHLIGHT,
     )
-    val apps = ActionSpec("apps", R.string.action_apps, Icons.Rounded.Apps, ActionType.APPS)
-    val search = ActionSpec("search", R.string.action_search, Icons.Rounded.Search, ActionType.SEARCH)
-    val wifi = ActionSpec("wifi", R.string.action_wifi, Icons.Rounded.Wifi, ActionType.WIFI)
+    val apps = ActionSpec(
+        ActionIds.APPS,
+        R.string.action_apps,
+        Icons.Rounded.Apps,
+        ActionType.APPS,
+    )
+    val search = ActionSpec(
+        ActionIds.SEARCH,
+        R.string.action_search,
+        Icons.Rounded.Search,
+        ActionType.SEARCH,
+    )
+    val wifi = ActionSpec(
+        ActionIds.WIFI,
+        R.string.action_wifi,
+        Icons.Rounded.Wifi,
+        ActionType.WIFI,
+    )
     val bluetooth = ActionSpec(
-        "bluetooth", R.string.action_bluetooth, Icons.Rounded.Bluetooth, ActionType.BLUETOOTH
+        ActionIds.BLUETOOTH,
+        R.string.action_bluetooth,
+        Icons.Rounded.Bluetooth,
+        ActionType.BLUETOOTH,
     )
     val settings = ActionSpec(
-        "settings", R.string.action_settings, Icons.Rounded.Settings, ActionType.SETTINGS
+        ActionIds.SETTINGS,
+        R.string.action_settings,
+        Icons.Rounded.Settings,
+        ActionType.SETTINGS,
     )
     val hide = ActionSpec(
-        "hide", R.string.action_hide, Icons.Rounded.VisibilityOff, ActionType.HIDE
+        ActionIds.HIDE,
+        R.string.action_hide,
+        Icons.Rounded.VisibilityOff,
+        ActionType.HIDE,
     )
 
     val builtIns: List<ActionSpec> = listOf(
@@ -89,6 +174,9 @@ object Actions {
     )
 
     private val byId = builtIns.associateBy { it.id }
+
+    val longPressActions: List<ActionSpec> =
+        ActionIds.longPressIds.mapNotNull { find(it) }
 
     fun find(id: String): ActionSpec? = byId[id]
 }

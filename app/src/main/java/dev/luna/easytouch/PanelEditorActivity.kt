@@ -24,8 +24,8 @@ class PanelEditorActivity : BaseActivity() {
                 PanelEditorScreen(
                     settings = settings,
                     onBack = { finish() },
-                    onItemsChange = { items ->
-                        applicationScope.launch { repository.setPanelItems(items) }
+                    onUpdateItems = { transform ->
+                        applicationScope.launch { repository.updatePanelItems(transform) }
                     },
                 )
             }

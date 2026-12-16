@@ -3,6 +3,7 @@ package dev.luna.easytouch.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.Image
@@ -50,16 +51,20 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -71,37 +76,49 @@ import dev.luna.easytouch.util.AppRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+// IME changes the window/container size; screen configuration metrics stay stable
+// across keyboard show/hide, avoiding a full-drawer recomposition/flicker.
+@Suppress("ConfigurationScreenWidthHeight")
 @Composable
 fun AppDrawerScreen(
     pickMode: Boolean,
+    focusSearch: Boolean = false,
     onClose: () -> Unit,
     onSelect: (AppEntry) -> Unit,
 ) {
     val context = LocalContext.current
-    val windowSize = LocalWindowInfo.current.containerSize
-    val density = LocalDensity.current
-    val widthDp = with(density) { windowSize.width.toDp() }
-    val heightDp = with(density) { windowSize.height.toDp() }
+    // Use stable configuration metrics rather than LocalWindowInfo.containerSize:
+    // the container size changes while the IME animates, which would recompose the
+    // whole drawer (and flip fullHeight/columns) and cause a visible flicker.
+    val configuration = LocalConfiguration.current
     val columns = when {
-        widthDp >= 900.dp -> 8
-        widthDp >= 600.dp -> 6
+        configuration.screenWidthDp >= 900 -> 8
+        configuration.screenWidthDp >= 600 -> 6
         else -> 4
     }
-    val fullHeight = heightDp < widthDp
+    val fullHeight = configuration.screenHeightDp < configuration.screenWidthDp
     var apps by remember { mutableStateOf<List<AppEntry>?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     var shown by remember { mutableStateOf(false) }
+    val searchFocusRequester = remember { FocusRequester() }
+    val drawerTitle = stringResource(if (pickMode) R.string.drawer_title_pick else R.string.drawer_title)
     val scrimAlpha by animateFloatAsState(
         targetValue = if (shown) 0.34f else 0f,
+        animationSpec = tween(180),
         label = "drawerScrim",
     )
-    // Deliberately do not focus the search field (or show the IME) when the drawer
-    // opens: inside the floating overlay window that made the system alternate the
-    // drawer with the home screen. Tapping the field still opens the keyboard.
+    // Regular app-drawer opens stay unfocused to avoid IME/window reordering inside
+    // the floating overlay. The dedicated Search action opts in to focusing the field.
     LaunchedEffect(Unit) {
         shown = true
         apps = withContext(Dispatchers.IO) {
             runCatching { AppRepository.loadApps(context) }.getOrDefault(emptyList())
+        }
+    }
+    LaunchedEffect(focusSearch, shown) {
+        if (focusSearch && shown) {
+            withFrameNanos { }
+            runCatching { searchFocusRequester.requestFocus() }
         }
     }
 
@@ -131,7 +148,10 @@ fun AppDrawerScreen(
     ) {
         AnimatedVisibility(
             visible = shown,
-            enter = slideInVertically(initialOffsetY = { it / 4 }) + fadeIn(),
+            enter = slideInVertically(
+                initialOffsetY = { it / 3 },
+                animationSpec = tween(240),
+            ) + fadeIn(tween(180)),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .widthIn(max = 920.dp)
@@ -139,7 +159,9 @@ fun AppDrawerScreen(
                 .fillMaxHeight(if (fullHeight) 1f else 0.9f),
         ) {
             Surface(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .semantics { paneTitle = drawerTitle },
                 shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 tonalElevation = 3.dp,
@@ -179,17 +201,18 @@ fun AppDrawerScreen(
                         ) {
                             Column(Modifier.weight(1f)) {
                                 Text(
-                                    text = stringResource(
-                                        if (pickMode) R.string.drawer_title_pick
-                                        else R.string.drawer_title
-                                    ),
+                                    text = drawerTitle,
                                     style = MaterialTheme.typography.titleLarge,
                                 )
                                 Text(
                                     text = if (apps == null) {
                                         stringResource(R.string.drawer_loading)
                                     } else {
-                                        stringResource(R.string.drawer_app_count, filtered.size)
+                                        pluralStringResource(
+                                            R.plurals.drawer_app_count,
+                                            filtered.size,
+                                            filtered.size,
+                                        )
                                     },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -207,7 +230,8 @@ fun AppDrawerScreen(
                             onValueChange = { query = it },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                                .focusRequester(searchFocusRequester),
                             placeholder = { Text(stringResource(R.string.drawer_search)) },
                             leadingIcon = {
                                 Icon(Icons.Rounded.Search, contentDescription = null)
@@ -298,8 +322,11 @@ fun AppDrawerScreen(
 @Composable
 private fun AppGridItem(entry: AppEntry, onClick: () -> Unit) {
     val context = LocalContext.current
-    val icon by produceState<ImageBitmap?>(initialValue = null, entry.packageName) {
-        value = AppIconCache.load(context, entry.packageName)
+    val icon by produceState<ImageBitmap?>(
+        initialValue = AppIconCache.peek(entry.packageName),
+        entry.packageName,
+    ) {
+        if (value == null) value = AppIconCache.load(context, entry.packageName)
     }
     Column(
         Modifier

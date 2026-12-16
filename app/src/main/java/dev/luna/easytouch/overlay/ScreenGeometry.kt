@@ -45,6 +45,8 @@ data class ScreenGeometry(
             }
         }
 
+        // Fallback for API < 30 where real WindowMetrics/insets are unavailable.
+        @Suppress("DiscouragedApi")
         private fun dimension(context: Context, name: String): Int {
             val id = context.resources.getIdentifier(name, "dimen", "android")
             return if (id > 0) context.resources.getDimensionPixelSize(id) else 0

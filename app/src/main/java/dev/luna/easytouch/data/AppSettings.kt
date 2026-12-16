@@ -17,7 +17,8 @@ enum class BubbleSide { LEFT, RIGHT }
 data class AppSettings(
     val serviceEnabled: Boolean = false,
     val panelItems: List<PanelItem> = DefaultPanel.items,
-    val bubbleSizeDp: Int = 52,
+    val bubbleHidden: Boolean = false,
+    val bubbleSizeDp: Int = SettingsLimits.DEFAULT_BUBBLE_SIZE_DP,
     val bubbleOpacity: Float = 1f,
     val panelOpacity: Float = 1f,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
@@ -26,32 +27,29 @@ data class AppSettings(
     val smartPlacement: Boolean = true,
     val bubbleSide: BubbleSide = BubbleSide.RIGHT,
     val bubbleY: Float = 0.55f,
-    val longPressAction: String = ACTION_SETTINGS,
+    val longPressAction: String = ActionIds.SETTINGS,
 )
 
 object DefaultPanel {
     val items: List<PanelItem> = listOf(
-        PanelItem("home"),
-        PanelItem("back"),
-        PanelItem("recents"),
-        PanelItem("notifications"),
-        PanelItem("screenshot"),
-        PanelItem("volume"),
-        PanelItem("apps"),
-        PanelItem("lock"),
-        PanelItem("brightness"),
-        PanelItem("flashlight"),
-        PanelItem("quick_settings"),
-        PanelItem("power"),
-        PanelItem("wifi"),
-        PanelItem("bluetooth"),
-        PanelItem("search"),
-        PanelItem(ACTION_SETTINGS),
+        PanelItem(ActionIds.HOME),
+        PanelItem(ActionIds.BACK),
+        PanelItem(ActionIds.RECENTS),
+        PanelItem(ActionIds.NOTIFICATIONS),
+        PanelItem(ActionIds.SCREENSHOT),
+        PanelItem(ActionIds.VOLUME),
+        PanelItem(ActionIds.APPS),
+        PanelItem(ActionIds.LOCK),
+        PanelItem(ActionIds.BRIGHTNESS),
+        PanelItem(ActionIds.FLASHLIGHT),
+        PanelItem(ActionIds.QUICK_SETTINGS),
+        PanelItem(ActionIds.POWER),
+        PanelItem(ActionIds.WIFI),
+        PanelItem(ActionIds.BLUETOOTH),
+        PanelItem(ActionIds.SEARCH),
+        PanelItem(ActionIds.SETTINGS),
     )
 }
 
 const val ACTIONS_PER_PAGE = 8
 const val MAX_PANEL_ITEMS = 40
-const val ACTION_APP = "app"
-const val ACTION_NONE = "none"
-const val ACTION_SETTINGS = "settings"

@@ -1,6 +1,9 @@
 package dev.luna.easytouch.overlay
 
 import android.content.Context
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.foundation.layout.Column
@@ -22,6 +25,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -49,24 +53,32 @@ fun BrightnessPanel(
     var brightness by remember { mutableIntStateOf(readBrightness(context)) }
     var automatic by remember { mutableStateOf(readAutomatic(context)) }
 
+    fun refreshFromSystem() {
+        brightness = readBrightness(context)
+        automatic = readAutomatic(context)
+    }
+
     fun writeBrightness(value: Int) {
         val clamped = value.coerceIn(10, 255)
-        val success = runCatching {
+        val modeOk = runCatching {
             Settings.System.putInt(
                 context.contentResolver,
                 Settings.System.SCREEN_BRIGHTNESS_MODE,
                 Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL,
             )
+        }.getOrDefault(false)
+        val valueOk = runCatching {
             Settings.System.putInt(
                 context.contentResolver,
                 Settings.System.SCREEN_BRIGHTNESS,
                 clamped,
             )
-        }.isSuccess
-        if (success) {
+        }.getOrDefault(false)
+        if (modeOk && valueOk) {
             brightness = clamped
             automatic = false
         } else {
+            refreshFromSystem()
             Toast.makeText(context, R.string.error_brightness_failed, Toast.LENGTH_SHORT).show()
         }
     }
@@ -82,12 +94,33 @@ fun BrightnessPanel(
                     Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL
                 },
             )
-        }.isSuccess
+        }.getOrDefault(false)
         if (success) {
             automatic = enabled
         } else {
+            refreshFromSystem()
             Toast.makeText(context, R.string.error_brightness_failed, Toast.LENGTH_SHORT).show()
         }
+    }
+
+    DisposableEffect(context) {
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                refreshFromSystem()
+            }
+        }
+        val resolver = context.contentResolver
+        resolver.registerContentObserver(
+            Settings.System.getUriFor(Settings.System.SCREEN_BRIGHTNESS),
+            false,
+            observer,
+        )
+        resolver.registerContentObserver(
+            Settings.System.getUriFor(Settings.System.SCREEN_BRIGHTNESS_MODE),
+            false,
+            observer,
+        )
+        onDispose { resolver.unregisterContentObserver(observer) }
     }
 
     Column(Modifier.padding(horizontal = 12.dp).padding(bottom = 10.dp)) {

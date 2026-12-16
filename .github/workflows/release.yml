@@ -74,13 +74,22 @@ jobs:
             exit 1
           fi
 
+      - name: Validate version matches tag
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          GRADLE_VERSION="$(sed -nE 's/^[[:space:]]*versionName = "([^"]+)".*/\1/p' app/build.gradle.kts | head -n 1)"
+          if [ -z "$GRADLE_VERSION" ] || [ "$VERSION" != "$GRADLE_VERSION" ]; then
+            echo "::error::Tag version '$VERSION' does not match app versionName '$GRADLE_VERSION' in app/build.gradle.kts"
+            exit 1
+          fi
+
       - name: Build release APK
         env:
           RELEASE_KEYSTORE_PATH: ${{ runner.temp }}/release.keystore
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
-        run: ./gradlew :app:testDebugUnitTest :app:assembleRelease --stacktrace
+        run: ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleRelease --stacktrace
 
       - name: Prepare release artifacts
         id: prepare

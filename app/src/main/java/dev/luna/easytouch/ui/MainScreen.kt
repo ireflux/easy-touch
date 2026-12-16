@@ -72,6 +72,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -82,11 +83,10 @@ import androidx.compose.ui.unit.dp
 import dev.luna.easytouch.BuildConfig
 import dev.luna.easytouch.R
 import dev.luna.easytouch.actions.Actions
-import dev.luna.easytouch.data.ACTION_APP
-import dev.luna.easytouch.data.ACTION_NONE
-import dev.luna.easytouch.data.ACTION_SETTINGS
+import dev.luna.easytouch.data.ActionIds
 import dev.luna.easytouch.data.AppSettings
 import dev.luna.easytouch.data.PanelItem
+import dev.luna.easytouch.data.SettingsLimits
 import dev.luna.easytouch.data.ThemeMode
 import dev.luna.easytouch.ui.theme.EasyTouchTheme
 import dev.luna.easytouch.util.AppIconCache
@@ -505,7 +505,7 @@ private fun PanelCard(
     Card(shape = MaterialTheme.shapes.large) {
         Column(Modifier.padding(16.dp)) {
             Text(
-                text = stringResource(R.string.panel_action_count, items.size),
+                text = pluralStringResource(R.plurals.panel_action_count, items.size, items.size),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -567,7 +567,7 @@ private fun PanelPreview(items: List<PanelItem>) {
 private fun PanelPreviewIcon(item: PanelItem) {
     val context = LocalContext.current
     val spec = Actions.find(item.action)
-    val isApp = spec == null && item.action == ACTION_APP
+    val isApp = spec == null && item.action == ActionIds.APP
     val appIcon by produceState<ImageBitmap?>(initialValue = null, item.arg, isApp) {
         value = if (isApp) item.arg?.let { AppIconCache.load(context, it) } else null
     }
@@ -623,16 +623,16 @@ private fun AppearanceCard(
             SliderRow(
                 label = stringResource(R.string.bubble_size),
                 value = settings.bubbleSizeDp.toFloat(),
-                valueRange = 40f..68f,
-                steps = 27,
+                valueRange = SettingsLimits.MIN_BUBBLE_SIZE_DP.toFloat()..SettingsLimits.MAX_BUBBLE_SIZE_DP.toFloat(),
+                steps = (SettingsLimits.MAX_BUBBLE_SIZE_DP - SettingsLimits.MIN_BUBBLE_SIZE_DP) / SettingsLimits.BUBBLE_SIZE_STEP_DP - 1,
                 valueFormatRes = R.string.bubble_size_value,
                 onValueChangeFinished = { onBubbleSize(it.roundToInt()) },
             )
             SliderRow(
                 label = stringResource(R.string.bubble_opacity),
                 value = settings.bubbleOpacity,
-                valueRange = 0.4f..1f,
-                steps = 11,
+                valueRange = SettingsLimits.MIN_BUBBLE_OPACITY..SettingsLimits.MAX_BUBBLE_OPACITY,
+                steps = ((SettingsLimits.MAX_BUBBLE_OPACITY - SettingsLimits.MIN_BUBBLE_OPACITY) / SettingsLimits.BUBBLE_OPACITY_STEP).roundToInt() - 1,
                 valueFormatRes = R.string.percent_value,
                 onValueChangeFinished = onBubbleOpacity,
                 scale = 100f,
@@ -640,8 +640,8 @@ private fun AppearanceCard(
             SliderRow(
                 label = stringResource(R.string.panel_opacity),
                 value = settings.panelOpacity,
-                valueRange = 0.8f..1f,
-                steps = 3,
+                valueRange = SettingsLimits.MIN_PANEL_OPACITY..SettingsLimits.MAX_PANEL_OPACITY,
+                steps = ((SettingsLimits.MAX_PANEL_OPACITY - SettingsLimits.MIN_PANEL_OPACITY) / SettingsLimits.PANEL_OPACITY_STEP).roundToInt() - 1,
                 valueFormatRes = R.string.percent_value,
                 onValueChangeFinished = onPanelOpacity,
                 scale = 100f,
@@ -762,7 +762,7 @@ private fun BehaviorCard(
 ) {
     var showLongPressDialog by rememberSaveable { mutableStateOf(false) }
     val longPressLabel = when (settings.longPressAction) {
-        ACTION_NONE -> stringResource(R.string.long_press_none)
+        ActionIds.NONE -> stringResource(R.string.long_press_none)
         else -> Actions.find(settings.longPressAction)?.let { stringResource(it.labelRes) }
             ?: settings.longPressAction
     }
@@ -837,17 +837,7 @@ private fun LongPressDialog(
     onDismiss: () -> Unit,
     onSelect: (String) -> Unit,
 ) {
-    val options = remember {
-        listOf(
-            ACTION_NONE,
-            ACTION_SETTINGS,
-            "home",
-            "back",
-            "recents",
-            "notifications",
-            "lock",
-        )
-    }
+    val options = remember { ActionIds.longPressIds }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.long_press)) },
@@ -858,7 +848,7 @@ private fun LongPressDialog(
                     .verticalScroll(rememberScrollState()),
             ) {
                 options.forEach { id ->
-                    val label = if (id == ACTION_NONE) {
+                    val label = if (id == ActionIds.NONE) {
                         stringResource(R.string.long_press_none)
                     } else {
                         Actions.find(id)?.let { stringResource(it.labelRes) } ?: id

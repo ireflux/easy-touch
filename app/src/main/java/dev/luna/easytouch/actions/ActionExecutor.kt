@@ -9,7 +9,7 @@ import androidx.annotation.StringRes
 import dev.luna.easytouch.MainActivity
 import dev.luna.easytouch.R
 import dev.luna.easytouch.accessibility.TouchAccessibilityService
-import dev.luna.easytouch.data.ACTION_APP
+import dev.luna.easytouch.data.ActionIds
 import dev.luna.easytouch.data.PanelItem
 
 sealed interface ActionResult {
@@ -20,16 +20,26 @@ sealed interface ActionResult {
 object ActionExecutor {
 
     fun perform(context: Context, item: PanelItem): ActionResult {
-        if (item.action == ACTION_APP) return launchApp(context, item.arg)
+        if (item.action == ActionIds.APP) return launchApp(context, item.arg)
         val spec = Actions.find(item.action) ?: return ActionResult.Failure(R.string.error_action_failed)
+        val globalAction = spec.globalAction
+        if (globalAction != null) return performGlobal(globalAction)
         return when (spec.type) {
-            ActionType.SYSTEM -> performGlobal(spec.id)
-            ActionType.WIFI -> openIntent(context, Intent(Settings.ACTION_WIFI_SETTINGS))
-            ActionType.BLUETOOTH -> openIntent(context, Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+            ActionType.WIFI -> openIntent(
+                context,
+                Intent(Settings.ACTION_WIFI_SETTINGS),
+                R.string.error_settings_unavailable,
+            )
+            ActionType.BLUETOOTH -> openIntent(
+                context,
+                Intent(Settings.ACTION_BLUETOOTH_SETTINGS),
+                R.string.error_settings_unavailable,
+            )
             ActionType.SETTINGS -> openIntent(
                 context,
                 Intent(context, MainActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                R.string.error_settings_unavailable,
             )
             else -> ActionResult.Failure(R.string.error_action_failed)
         }
@@ -41,21 +51,9 @@ object ActionExecutor {
         }
     }
 
-    private fun performGlobal(id: String): ActionResult {
+    private fun performGlobal(action: Int): ActionResult {
         val service = TouchAccessibilityService.instance
             ?: return ActionResult.Failure(R.string.error_accessibility_off)
-        val action = when (id) {
-            "home" -> AccessibilityService.GLOBAL_ACTION_HOME
-            "back" -> AccessibilityService.GLOBAL_ACTION_BACK
-            "recents" -> AccessibilityService.GLOBAL_ACTION_RECENTS
-            "notifications" -> AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS
-            "quick_settings" -> AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS
-            "power" -> AccessibilityService.GLOBAL_ACTION_POWER_DIALOG
-            "lock" -> AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN
-            "screenshot" -> AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT
-            "split_screen" -> AccessibilityService.GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN
-            else -> return ActionResult.Failure(R.string.error_action_failed)
-        }
         return if (service.performGlobalAction(action)) {
             ActionResult.Success
         } else {
@@ -68,10 +66,10 @@ object ActionExecutor {
         val intent = context.packageManager.getLaunchIntentForPackage(packageName)
             ?: return ActionResult.Failure(R.string.error_app_not_installed)
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        return openIntent(context, intent)
+        return openIntent(context, intent, R.string.error_app_open_failed)
     }
 
-    private fun openIntent(context: Context, intent: Intent): ActionResult {
+    private fun openIntent(context: Context, intent: Intent, failureMessageRes: Int): ActionResult {
         // A connected accessibility service is bound by the system, which lets it
         // start activities from the background on devices that restrict background
         // activity launches (MIUI/HyperOS, Android 14+).
@@ -80,7 +78,7 @@ object ActionExecutor {
             starter.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             ActionResult.Success
         } catch (_: Exception) {
-            ActionResult.Failure(R.string.error_settings_unavailable)
+            ActionResult.Failure(failureMessageRes)
         }
     }
 }

@@ -4,7 +4,6 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
-import dev.luna.easytouch.overlay.OverlayRuntime
 
 abstract class BaseActivity : ComponentActivity() {
 
@@ -14,15 +13,5 @@ abstract class BaseActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.isNavigationBarContrastEnforced = false
         }
-    }
-
-    override fun onStart() {
-        super.onStart()
-        OverlayRuntime.activityStarted()
-    }
-
-    override fun onStop() {
-        OverlayRuntime.activityStopped()
-        super.onStop()
     }
 }

@@ -24,6 +24,7 @@
 
     <application
         android:name=".EasyTouchApp"
+        tools:ignore="UnusedAttribute"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:enableOnBackInvokedCallback="true"
@@ -41,7 +42,7 @@
             android:exported="false"
             android:taskAffinity=""
             android:theme="@style/Theme.EasyTouch"
-            android:windowSoftInputMode="adjustResize" />
+            android:windowSoftInputMode="adjustNothing" />
 
         <activity
             android:name=".MainActivity"

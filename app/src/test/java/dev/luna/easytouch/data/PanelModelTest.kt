@@ -20,15 +20,22 @@ class PanelModelTest {
 
     @Test
     fun appShortcutKeysIncludePackage() {
-        val first = PanelItem(ACTION_APP, "com.example.one")
-        val second = PanelItem(ACTION_APP, "com.example.two")
+        val first = PanelItem(ActionIds.APP, "com.example.one")
+        val second = PanelItem(ActionIds.APP, "com.example.two")
         assertNotEquals(first.key, second.key)
-        assertEquals("home", PanelItem("home").key)
+        assertEquals(ActionIds.HOME, PanelItem(ActionIds.HOME).key)
     }
 
     @Test
     fun maxPanelItemsIsReasonable() {
         assertTrue(MAX_PANEL_ITEMS >= DefaultPanel.items.size)
         assertEquals(5, (MAX_PANEL_ITEMS + ACTIONS_PER_PAGE - 1) / ACTIONS_PER_PAGE)
+    }
+
+    @Test
+    fun longPressActionsIncludeNoneAndSettings() {
+        assertTrue(ActionIds.NONE in ActionIds.longPressIds)
+        assertTrue(ActionIds.SETTINGS in ActionIds.longPressIds)
+        assertEquals(ActionIds.longPressIds.size, ActionIds.longPressIds.distinct().size)
     }
 }

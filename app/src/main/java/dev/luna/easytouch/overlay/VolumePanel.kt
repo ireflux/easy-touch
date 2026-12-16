@@ -1,5 +1,9 @@
 package dev.luna.easytouch.overlay
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.media.AudioManager
 import android.widget.Toast
 import androidx.annotation.StringRes
@@ -26,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,8 +43,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import dev.luna.easytouch.R
 import kotlin.math.roundToInt
+
+private const val VOLUME_CHANGED_ACTION = "android.media.VOLUME_CHANGED_ACTION"
 
 private data class StreamSpec(
     val stream: Int,
@@ -76,10 +84,35 @@ fun VolumePanel(
 
     fun applyVolume(stream: Int, value: Int) {
         val success = runCatching { audioManager.setStreamVolume(stream, value, 0) }.isSuccess
+        val actual = runCatching { audioManager.getStreamVolume(stream) }.getOrDefault(value)
+        volumes = volumes + (stream to actual)
         if (!success) {
             Toast.makeText(context, R.string.error_volume_failed, Toast.LENGTH_SHORT).show()
-        } else if (value > 0) {
-            lastNonZero = lastNonZero + (stream to value)
+        } else if (actual > 0) {
+            lastNonZero = lastNonZero + (stream to actual)
+        }
+    }
+
+    DisposableEffect(context, audioManager, streams) {
+        fun refresh() {
+            volumes = streams.associate { it.stream to audioManager.getStreamVolume(it.stream) }
+        }
+        refresh()
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                if (intent?.action == VOLUME_CHANGED_ACTION) refresh()
+            }
+        }
+        val registered = runCatching {
+            ContextCompat.registerReceiver(
+                context,
+                receiver,
+                IntentFilter(VOLUME_CHANGED_ACTION),
+                ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
+        }.isSuccess
+        onDispose {
+            if (registered) runCatching { context.unregisterReceiver(receiver) }
         }
     }
 

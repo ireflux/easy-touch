@@ -1,23 +1,28 @@
 package dev.luna.easytouch.overlay
 
-import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 object OverlayRuntime {
-    val running = MutableStateFlow(false)
-    val bubbleHidden = MutableStateFlow(false)
-    val accessibilityConnected = MutableStateFlow(false)
-    val activityForeground = MutableStateFlow(false)
+    private val _running = MutableStateFlow(false)
+    val running: StateFlow<Boolean> = _running.asStateFlow()
 
-    private val activityCount = AtomicInteger(0)
+    private val _bubbleHidden = MutableStateFlow(false)
+    val bubbleHidden: StateFlow<Boolean> = _bubbleHidden.asStateFlow()
 
-    fun activityStarted() {
-        activityCount.incrementAndGet()
-        activityForeground.value = true
+    private val _activityForeground = MutableStateFlow(false)
+    val activityForeground: StateFlow<Boolean> = _activityForeground.asStateFlow()
+
+    internal fun setRunning(value: Boolean) {
+        _running.value = value
     }
 
-    fun activityStopped() {
-        val remaining = activityCount.updateAndGet { count -> (count - 1).coerceAtLeast(0) }
-        activityForeground.value = remaining > 0
+    internal fun setBubbleHidden(value: Boolean) {
+        _bubbleHidden.value = value
+    }
+
+    internal fun setActivityForeground(value: Boolean) {
+        _activityForeground.value = value
     }
 }

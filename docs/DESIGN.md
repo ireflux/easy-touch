@@ -157,6 +157,7 @@ EasyTouch
 - 底部：页面指示点 + 「编辑面板」文字按钮。
 - 无障碍关闭时：顶部出现提示条「无障碍服务未开启，系统动作不可用」+「去开启」。
 - 动作失败：Toast 说明原因（例如「需要开启无障碍服务」）。
+- 返回动作执行后保留面板，方便连续返回；其他切换页面的动作执行后收起面板。点击空白处或关闭按钮始终可收起。
 - 二级页（音量/亮度）高度可变，位置重新夹紧；内容可滚动。
 
 ### 5.3 动作清单
@@ -236,12 +237,12 @@ EasyTouch
 ```
 app/
 ├── data/          AppSettings、SettingsRepository（DataStore）、PanelItem、默认面板
-├── actions/       TouchAction 注册表、ActionExecutor、FlashlightController
+├── actions/       Actions/ActionSpec 注册表、ActionExecutor、FlashlightController
 ├── accessibility/ TouchAccessibilityService（全局动作）
 ├── overlay/       OverlayService、BubbleView、ComposeWindowOwner、PanelOverlay、音量/亮度页
 ├── ui/            Theme、MainScreen、PanelEditorScreen、AppDrawerScreen、公共组件
 ├── util/          AppRepository、AppIconCache、Permissions、Haptics
-├── MainActivity / PanelEditorActivity / AppDrawerActivity / BaseActivity
+├── MainActivity / PanelEditorActivity / BaseActivity
 └── EasyTouchApp
 ```
 

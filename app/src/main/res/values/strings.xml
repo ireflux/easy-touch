@@ -41,7 +41,10 @@
     <string name="permission_required">Required</string>
 
     <string name="panel_section">Panel</string>
-    <string name="panel_action_count">%1$d actions</string>
+    <plurals name="panel_action_count">
+        <item quantity="one">%1$d action</item>
+        <item quantity="other">%1$d actions</item>
+    </plurals>
     <string name="panel_edit">Edit panel</string>
     <string name="panel_empty">Your panel is empty. Add a few actions.</string>
     <string name="panel_hint">Actions appear in this order. Swipe the panel for more pages.</string>
@@ -73,7 +76,10 @@
     <string name="about_version">Version %1$s</string>
 
     <string name="editor_title">Edit panel</string>
-    <string name="editor_subtitle">Choose up to %1$d actions. Changes save automatically.</string>
+    <plurals name="editor_subtitle">
+        <item quantity="one">Choose up to %1$d action. Changes save automatically.</item>
+        <item quantity="other">Choose up to %1$d actions. Changes save automatically.</item>
+    </plurals>
     <string name="editor_page">Page %1$d</string>
     <string name="editor_add_action">Add action</string>
     <string name="editor_add_app">App shortcut</string>
@@ -85,7 +91,10 @@
     <string name="editor_remove">Remove</string>
     <string name="editor_move_up">Move up</string>
     <string name="editor_move_down">Move down</string>
-    <string name="editor_limit_reached">You have reached the %1$d action limit.</string>
+    <plurals name="editor_limit_reached">
+        <item quantity="one">You have reached the %1$d action limit.</item>
+        <item quantity="other">You have reached the %1$d action limit.</item>
+    </plurals>
     <string name="editor_empty">No actions yet</string>
     <string name="editor_empty_description">Add an action to make the panel useful.</string>
     <string name="editor_close">Close</string>
@@ -102,7 +111,10 @@
     <string name="drawer_no_results">No apps found</string>
     <string name="drawer_no_results_description">Try a different name.</string>
     <string name="drawer_loading">Loading apps…</string>
-    <string name="drawer_app_count">%1$d apps</string>
+    <plurals name="drawer_app_count">
+        <item quantity="one">%1$d app</item>
+        <item quantity="other">%1$d apps</item>
+    </plurals>
     <string name="drawer_close">Close</string>
     <string name="drawer_clear">Clear</string>
 
@@ -149,6 +161,8 @@
     <string name="error_accessibility_off">Accessibility service is not enabled.</string>
     <string name="error_action_failed">Action failed.</string>
     <string name="error_app_not_installed">App is not installed.</string>
+    <string name="error_app_open_failed">Could not open the app.</string>
+    <string name="error_overlay_failed">Could not show the floating window.</string>
     <string name="error_no_flashlight">No flashlight available.</string>
     <string name="error_volume_failed">Could not change the volume.</string>
     <string name="error_brightness_failed">Could not change the brightness.</string>

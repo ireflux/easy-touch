@@ -46,6 +46,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -76,26 +77,22 @@ import dev.luna.easytouch.R
 import dev.luna.easytouch.actions.ActionType
 import dev.luna.easytouch.actions.Actions
 import dev.luna.easytouch.actions.FlashlightController
-import dev.luna.easytouch.data.ACTION_APP
+import dev.luna.easytouch.data.ActionIds
 import dev.luna.easytouch.data.ACTIONS_PER_PAGE
 import dev.luna.easytouch.data.AppSettings
 import dev.luna.easytouch.data.BubbleSide
 import dev.luna.easytouch.data.PanelItem
+import dev.luna.easytouch.data.SettingsLimits
 import dev.luna.easytouch.ui.theme.ThemeResolver
 import dev.luna.easytouch.util.AppIconCache
+import dev.luna.easytouch.util.AppMetadata
 import dev.luna.easytouch.util.AppRepository
 import dev.luna.easytouch.util.isAccessibilityEnabled
 import dev.luna.easytouch.util.rememberHaptics
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-
-data class PanelAnchor(
-    val bubbleCenterX: Float,
-    val bubbleCenterY: Float,
-    val bubbleLeft: Float,
-    val bubbleRight: Float,
-    val side: BubbleSide,
-)
+import kotlinx.coroutines.withContext
 
 private enum class PanelPage { GRID, VOLUME, BRIGHTNESS }
 
@@ -107,6 +104,7 @@ fun PanelOverlay(
     onClose: () -> Unit,
     onEdit: () -> Unit,
     onOpenApps: () -> Unit,
+    onOpenSearch: () -> Unit,
     onHide: () -> Unit,
     onPerform: (PanelItem) -> Unit,
     onOpenAccessibility: () -> Unit,
@@ -114,9 +112,8 @@ fun PanelOverlay(
 ) {
     val context = LocalContext.current
     val dark = ThemeResolver.isDark(context, settings.themeMode)
-    val haptic = rememberHaptics(settings.haptics)
     var page by remember { mutableStateOf(PanelPage.GRID) }
-    var flashlightOn by remember { mutableStateOf(FlashlightController.isOn) }
+    val flashlightOn by FlashlightController.isOn.collectAsState()
     val accessibilityOn = remember { isAccessibilityEnabled(context) }
     val requiresAccessibility = remember(settings.panelItems) {
         settings.panelItems.any { Actions.find(it.action)?.requiresAccessibility == true }
@@ -144,27 +141,16 @@ fun PanelOverlay(
             if (panelSize == IntSize.Zero) {
                 IntOffset.Zero
             } else {
-                val minX = geometry.leftInset + marginPx
-                val maxX = (geometry.width - geometry.rightInset - panelSize.width - marginPx)
-                    .coerceAtLeast(minX)
-                val minY = geometry.topInset + marginPx
-                val maxY = (geometry.height - geometry.bottomInset - panelSize.height - marginPx)
-                    .coerceAtLeast(minY)
-                val x = when {
-                    !settings.smartPlacement ->
-                        ((geometry.width - panelSize.width) / 2f).coerceIn(minX, maxX)
-                    anchor.side == BubbleSide.RIGHT ->
-                        (anchor.bubbleLeft - gapPx - panelSize.width).coerceIn(minX, maxX)
-                    else ->
-                        (anchor.bubbleRight + gapPx).coerceIn(minX, maxX)
-                }
-                val y = if (!settings.smartPlacement) {
-                    maxY
-                } else {
-                    (anchor.bubbleCenterY - panelSize.height / 2f)
-                        .coerceIn(minY, maxY)
-                }
-                IntOffset(x.roundToInt(), y.roundToInt())
+                val point = PlacementMath.panelTarget(
+                    geometry = geometry,
+                    panelWidth = panelSize.width,
+                    panelHeight = panelSize.height,
+                    anchor = anchor,
+                    smartPlacement = settings.smartPlacement,
+                    marginPx = marginPx,
+                    gapPx = gapPx,
+                )
+                IntOffset(point.x, point.y)
             }
         }
 
@@ -239,7 +225,7 @@ fun PanelOverlay(
                     },
                 shape = RoundedCornerShape(28.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh
-                    .copy(alpha = settings.panelOpacity.coerceIn(0.8f, 1f)),
+                    .copy(alpha = SettingsLimits.clampPanelOpacity(settings.panelOpacity)),
                 contentColor = MaterialTheme.colorScheme.onSurface,
                 tonalElevation = 3.dp,
                 shadowElevation = 12.dp,
@@ -268,15 +254,13 @@ fun PanelOverlay(
                             onEdit = onEdit,
                             onOpenAccessibility = onOpenAccessibility,
                             onOpenApps = onOpenApps,
+                            onOpenSearch = onOpenSearch,
                             onHide = onHide,
                             onPerform = onPerform,
                             onVolume = { page = PanelPage.VOLUME },
                             onBrightness = { page = PanelPage.BRIGHTNESS },
-                            onFlashlight = { on ->
-                                val ok = FlashlightController.toggle(context)
-                                if (ok) {
-                                    flashlightOn = on
-                                } else {
+                            onFlashlight = {
+                                if (!FlashlightController.toggle(context)) {
                                     Toast.makeText(
                                         context,
                                         R.string.error_no_flashlight,
@@ -314,11 +298,12 @@ private fun GridPage(
     onEdit: () -> Unit,
     onOpenAccessibility: () -> Unit,
     onOpenApps: () -> Unit,
+    onOpenSearch: () -> Unit,
     onHide: () -> Unit,
     onPerform: (PanelItem) -> Unit,
     onVolume: () -> Unit,
     onBrightness: () -> Unit,
-    onFlashlight: (Boolean) -> Unit,
+    onFlashlight: () -> Unit,
     haptics: Boolean,
 ) {
     val haptic = rememberHaptics(haptics)
@@ -442,10 +427,9 @@ private fun GridPage(
                                             when (spec?.type) {
                                                 ActionType.VOLUME -> onVolume()
                                                 ActionType.BRIGHTNESS -> onBrightness()
-                                                ActionType.FLASHLIGHT ->
-                                                    onFlashlight(!flashlightOn)
+                                                ActionType.FLASHLIGHT -> onFlashlight()
                                                 ActionType.APPS -> onOpenApps()
-                                                ActionType.SEARCH -> onOpenApps()
+                                                ActionType.SEARCH -> onOpenSearch()
                                                 ActionType.HIDE -> onHide()
                                                 else -> onPerform(item)
                                             }
@@ -520,17 +504,28 @@ private fun PanelActionTile(
     val context = LocalContext.current
     val spec = Actions.find(item.action)
     val fallback = stringResource(R.string.action_app)
-    val isApp = spec == null && item.action == ACTION_APP
-    val appLabel = remember(item.arg, isApp) {
-        if (isApp) item.arg?.let { AppRepository.labelFor(context, it) } else null
-    }
-    val label = spec?.let { stringResource(it.labelRes) } ?: appLabel ?: fallback
-    val appIcon by produceState<androidx.compose.ui.graphics.ImageBitmap?>(
-        initialValue = null,
+    val isApp = spec == null && item.action == ActionIds.APP
+    val appInfo by produceState<AppMetadata?>(
+        initialValue = if (isApp) item.arg?.let { AppRepository.peekMetadata(it) } else null,
         item.arg,
         isApp,
     ) {
-        value = if (isApp) item.arg?.let { AppIconCache.load(context, it) } else null
+        if (value == null && isApp) {
+            value = item.arg?.let { packageName ->
+                withContext(Dispatchers.IO) { AppRepository.metadata(context, packageName) }
+            }
+        }
+    }
+    val appLabel = appInfo?.label
+    val label = spec?.let { stringResource(it.labelRes) } ?: appLabel ?: fallback
+    val appIcon by produceState<androidx.compose.ui.graphics.ImageBitmap?>(
+        initialValue = if (isApp) item.arg?.let { AppIconCache.peek(it) } else null,
+        item.arg,
+        isApp,
+    ) {
+        if (value == null && isApp) {
+            value = item.arg?.let { AppIconCache.load(context, it) }
+        }
     }
     val container = if (active) {
         MaterialTheme.colorScheme.primary

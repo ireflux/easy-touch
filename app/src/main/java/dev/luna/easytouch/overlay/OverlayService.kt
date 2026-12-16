@@ -14,8 +14,9 @@ import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.os.Build
 import android.provider.Settings
+import android.util.Log
 import android.view.Gravity
-import android.view.KeyEvent
+import android.view.View
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.compose.runtime.getValue
@@ -25,16 +26,19 @@ import androidx.core.view.ViewCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleService
+import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.luna.easytouch.MainActivity
 import dev.luna.easytouch.R
 import dev.luna.easytouch.actions.ActionExecutor
+import dev.luna.easytouch.actions.ActionResult
 import dev.luna.easytouch.actions.ActionType
 import dev.luna.easytouch.actions.Actions
 import dev.luna.easytouch.actions.FlashlightController
-import dev.luna.easytouch.data.ACTION_APP
-import dev.luna.easytouch.data.ACTION_NONE
+import dev.luna.easytouch.data.ActionIds
 import dev.luna.easytouch.data.AppSettings
 import dev.luna.easytouch.data.BubbleSide
 import dev.luna.easytouch.data.PanelItem
@@ -54,17 +58,23 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CoroutineScope
 
-private enum class OverlayUiPage { EDITOR, APPS }
+private enum class OverlayUiPage(val focusSearch: Boolean = false) {
+    EDITOR,
+    APPS,
+    SEARCH(focusSearch = true),
+}
 
 class OverlayService : LifecycleService() {
 
     companion object {
+        private const val TAG = "OverlayService"
         private const val CHANNEL_ID = "floating_panel"
         private const val NOTIFICATION_ID = 42
         private const val ACTION_STOP = "dev.luna.easytouch.action.STOP"
         private const val ACTION_SHOW_BUBBLE = "dev.luna.easytouch.action.SHOW_BUBBLE"
         private const val ACTION_TOGGLE_BUBBLE = "dev.luna.easytouch.action.TOGGLE_BUBBLE"
-        private const val EDGE_MARGIN_DP = 6f
+        private const val EDGE_MARGIN_DP = 8f
+        private const val SCREENSHOT_RESTORE_DELAY_MS = 600L
 
         fun start(context: Context) {
             ContextCompat.startForegroundService(
@@ -106,6 +116,17 @@ class OverlayService : LifecycleService() {
     private var screenOn = true
     private var receiverRegistered = false
 
+    private val isRtl: Boolean
+        get() = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+
+    private val processLifecycleObserver = LifecycleEventObserver { _, event ->
+        when (event) {
+            Lifecycle.Event.ON_START -> OverlayRuntime.setActivityForeground(true)
+            Lifecycle.Event.ON_STOP -> OverlayRuntime.setActivityForeground(false)
+            else -> Unit
+        }
+    }
+
     private data class ComposeViewHolder(
         val view: ComposeView,
         val owner: ComposeWindowOwner,
@@ -133,6 +154,8 @@ class OverlayService : LifecycleService() {
         geometry = ScreenGeometry.read(this, windowManager)
         createChannel()
         registerScreenReceiver()
+        FlashlightController.startTracking(this)
+        ProcessLifecycleOwner.get().lifecycle.addObserver(processLifecycleObserver)
 
         serviceScope.launch {
             repository.settings.collect { settings ->
@@ -140,7 +163,8 @@ class OverlayService : LifecycleService() {
                 currentSettings = settings
                 settingsLoaded = true
                 if (first) {
-                    attachBubbleIfNeeded()
+                    bubbleHiddenByUser = settings.bubbleHidden
+                    updateBubbleWindow()
                 } else {
                     applySettingsToBubble()
                 }
@@ -164,8 +188,11 @@ class OverlayService : LifecycleService() {
             return START_NOT_STICKY
         }
 
-        ensureForeground()
-        OverlayRuntime.running.value = true
+        if (!ensureForeground()) {
+            stopByUser()
+            return START_NOT_STICKY
+        }
+        OverlayRuntime.setRunning(true)
 
         when (intent?.action) {
             ACTION_STOP -> {
@@ -176,7 +203,7 @@ class OverlayService : LifecycleService() {
             ACTION_TOGGLE_BUBBLE -> setBubbleHidden(!bubbleHiddenByUser)
         }
 
-        if (settingsLoaded) attachBubbleIfNeeded()
+        if (settingsLoaded) updateBubbleWindow()
         return START_STICKY
     }
 
@@ -211,9 +238,11 @@ class OverlayService : LifecycleService() {
         bubbleView?.let { view -> runCatching { windowManager.removeView(view) } }
         bubbleView = null
         bubbleParams = null
-        FlashlightController.turnOff(this)
-        OverlayRuntime.running.value = false
-        OverlayRuntime.bubbleHidden.value = false
+        FlashlightController.shutdown()
+        OverlayRuntime.setRunning(false)
+        OverlayRuntime.setBubbleHidden(false)
+        ProcessLifecycleOwner.get().lifecycle.removeObserver(processLifecycleObserver)
+        OverlayRuntime.setActivityForeground(false)
         if (receiverRegistered) {
             runCatching { unregisterReceiver(screenReceiver) }
             receiverRegistered = false
@@ -223,16 +252,18 @@ class OverlayService : LifecycleService() {
         super.onDestroy()
     }
 
-    private fun ensureForeground() {
+    private fun ensureForeground(): Boolean {
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
         } else {
             0
         }
-        try {
+        return try {
             ServiceCompat.startForeground(this, NOTIFICATION_ID, buildNotification(), type)
-        } catch (_: Exception) {
-            stopSelf()
+            true
+        } catch (error: Exception) {
+            Log.w(TAG, "Unable to start foreground service", error)
+            false
         }
     }
 
@@ -355,7 +386,7 @@ class OverlayService : LifecycleService() {
             if (panelOpen) closePanel(immediate = true)
             detachBubble()
         }
-        OverlayRuntime.bubbleHidden.value = bubbleHiddenByUser && OverlayRuntime.running.value
+        OverlayRuntime.setBubbleHidden(bubbleHiddenByUser && OverlayRuntime.running.value)
     }
 
     private fun attachBubbleIfNeeded() {
@@ -375,37 +406,27 @@ class OverlayService : LifecycleService() {
         view.onDragEnd = { snapBubble() }
 
         val size = (dp(currentSettings.bubbleSizeDp.toFloat()) * BubbleView.DRAWABLE_SCALE).roundToInt()
-        val params = WindowManager.LayoutParams(
-            size,
-            size,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+        val params = baseOverlayParams(
+            width = size,
+            height = size,
+            flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-            PixelFormat.TRANSLUCENT,
         ).apply {
-            gravity = Gravity.TOP or Gravity.START
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                layoutInDisplayCutoutMode =
-                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-                fitInsetsTypes = 0
-            } else {
-                layoutInDisplayCutoutMode =
-                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-            }
-            windowAnimations = 0
             x = initialBubbleX(size)
             y = initialBubbleY(size)
         }
 
         try {
             windowManager.addView(view, params)
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            Log.w(TAG, "Unable to add bubble window", error)
+            Toast.makeText(this, R.string.error_overlay_failed, Toast.LENGTH_SHORT).show()
             return
         }
         bubbleView = view
         bubbleParams = params
-        OverlayRuntime.bubbleHidden.value = false
+        OverlayRuntime.setBubbleHidden(false)
     }
 
     private fun detachBubble() {
@@ -431,58 +452,72 @@ class OverlayService : LifecycleService() {
         clampBubble()
     }
 
-    private fun initialBubbleX(size: Int): Int {
-        val margin = dp(EDGE_MARGIN_DP)
-        return if (currentSettings.bubbleSide == BubbleSide.RIGHT) {
-            (geometry.width - geometry.rightInset - size - margin).coerceAtLeast(0)
-        } else {
-            geometry.leftInset + margin
+    private fun baseOverlayParams(width: Int, height: Int, flags: Int): WindowManager.LayoutParams =
+        WindowManager.LayoutParams(
+            width,
+            height,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            flags,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                fitInsetsTypes = 0
+            } else {
+                layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+            windowAnimations = 0
         }
-    }
 
-    private fun initialBubbleY(size: Int): Int {
-        val minY = geometry.topInset + dp(EDGE_MARGIN_DP)
-        val maxY = (geometry.height - geometry.bottomInset - size - dp(EDGE_MARGIN_DP))
-            .coerceAtLeast(minY)
-        return (minY + (maxY - minY) * currentSettings.bubbleY).roundToInt()
-    }
+    private fun initialBubbleX(size: Int): Int = PlacementMath.initialBubbleX(
+        geometry = geometry,
+        side = PlacementMath.physicalSide(currentSettings.bubbleSide, isRtl),
+        bubbleSize = size,
+        marginPx = dp(EDGE_MARGIN_DP),
+    )
 
-    private fun bubbleBounds(size: Int): Triple<Int, Int, IntRange> {
-        val margin = dp(EDGE_MARGIN_DP)
-        val minY = geometry.topInset + margin
-        val maxY = (geometry.height - geometry.bottomInset - size - margin).coerceAtLeast(minY)
-        return Triple(
-            geometry.leftInset + margin,
-            (geometry.width - geometry.rightInset - size - margin).coerceAtLeast(geometry.leftInset + margin),
-            minY..maxY,
-        )
-    }
+    private fun initialBubbleY(size: Int): Int = PlacementMath.initialBubbleY(
+        geometry = geometry,
+        yFraction = currentSettings.bubbleY,
+        bubbleSize = size,
+        marginPx = dp(EDGE_MARGIN_DP),
+    )
+
+    private fun bubbleBounds(size: Int): BubbleBounds =
+        PlacementMath.bubbleBounds(geometry, size, dp(EDGE_MARGIN_DP))
 
     private fun clampBubble() {
         val view = bubbleView ?: return
         val params = bubbleParams ?: return
-        val (minX, maxX, yRange) = bubbleBounds(params.width)
-        params.x = params.x.coerceIn(minX, maxX)
-        params.y = params.y.coerceIn(yRange.first, yRange.last)
+        val bounds = bubbleBounds(params.width)
+        params.x = params.x.coerceIn(bounds.left, bounds.right)
+        params.y = params.y.coerceIn(bounds.top, bounds.bottom)
         runCatching { windowManager.updateViewLayout(view, params) }
     }
 
     private fun moveBubble(dx: Float, dy: Float) {
         val view = bubbleView ?: return
         val params = bubbleParams ?: return
-        val (minX, maxX, yRange) = bubbleBounds(params.width)
-        params.x = (params.x + dx.roundToInt()).coerceIn(minX, maxX)
-        params.y = (params.y + dy.roundToInt()).coerceIn(yRange.first, yRange.last)
+        val bounds = bubbleBounds(params.width)
+        params.x = (params.x + dx.roundToInt()).coerceIn(bounds.left, bounds.right)
+        params.y = (params.y + dy.roundToInt()).coerceIn(bounds.top, bounds.bottom)
         runCatching { windowManager.updateViewLayout(view, params) }
     }
 
     private fun snapBubble() {
         val view = bubbleView ?: return
         val params = bubbleParams ?: return
-        val (minX, maxX, yRange) = bubbleBounds(params.width)
-        val center = params.x + params.width / 2f
-        val targetX = if (center < geometry.width / 2f) minX else maxX
-        val targetY = params.y.coerceIn(yRange.first, yRange.last)
+        val bounds = bubbleBounds(params.width)
+        val targetX = PlacementMath.snapTargetX(
+            bounds = bounds,
+            geometryWidth = geometry.width,
+            currentX = params.x,
+            bubbleSize = params.width,
+        )
+        val targetY = params.y.coerceIn(bounds.top, bounds.bottom)
         val startX = params.x
         val animator = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
             duration = 180
@@ -499,12 +534,9 @@ class OverlayService : LifecycleService() {
         }
         if (currentSettings.haptics) view.hapticIf(true)
 
-        val side = if (targetX <= minX) BubbleSide.LEFT else BubbleSide.RIGHT
-        val fraction = if (yRange.last > yRange.first) {
-            (targetY - yRange.first).toFloat() / (yRange.last - yRange.first)
-        } else {
-            0f
-        }
+        val physicalSide = if (targetX <= bounds.left) BubbleSide.LEFT else BubbleSide.RIGHT
+        val side = PlacementMath.logicalSide(physicalSide, isRtl)
+        val fraction = PlacementMath.yFraction(bounds, targetY)
         serviceScope.launch {
             repository.setBubblePosition(side, fraction)
         }
@@ -544,6 +576,7 @@ class OverlayService : LifecycleService() {
                     onClose = { closePanel() },
                     onEdit = { openOverlayUi(OverlayUiPage.EDITOR) },
                     onOpenApps = { openOverlayUi(OverlayUiPage.APPS) },
+                    onOpenSearch = { openOverlayUi(OverlayUiPage.SEARCH) },
                     onHide = { setBubbleHidden(true) },
                     onPerform = { item -> performFromPanel(item) },
                     onOpenAccessibility = {
@@ -559,30 +592,19 @@ class OverlayService : LifecycleService() {
         }
         composeView.alpha = 0f
 
-        val panelParams = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+        val panelParams = baseOverlayParams(
+            width = WindowManager.LayoutParams.MATCH_PARENT,
+            height = WindowManager.LayoutParams.MATCH_PARENT,
+            flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-            PixelFormat.TRANSLUCENT,
-        ).apply {
-            gravity = Gravity.TOP or Gravity.START
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                layoutInDisplayCutoutMode =
-                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-                fitInsetsTypes = 0
-            } else {
-                layoutInDisplayCutoutMode =
-                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-            }
-            windowAnimations = 0
-        }
+        )
 
         try {
             windowManager.addView(composeView, panelParams)
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            Log.w(TAG, "Unable to add panel window", error)
+            Toast.makeText(this, R.string.error_overlay_failed, Toast.LENGTH_SHORT).show()
             owner.destroy()
             return
         }
@@ -593,15 +615,23 @@ class OverlayService : LifecycleService() {
         owner.resume()
     }
 
-    private fun closePanel(immediate: Boolean = false) {
-        if (!panelOpen && panelView == null) return
+    private fun closePanel(immediate: Boolean = false, onClosed: (() -> Unit)? = null) {
+        if (!panelOpen && panelView == null) {
+            onClosed?.invoke()
+            return
+        }
         panelOpen = false
         bubbleView?.active = false
-        val holder = panelView ?: return
+        val holder = panelView
+        if (holder == null) {
+            onClosed?.invoke()
+            return
+        }
         panelView = null
         val remove = Runnable {
             runCatching { windowManager.removeView(holder.view) }
             holder.owner.destroy()
+            onClosed?.invoke()
         }
         if (immediate) {
             holder.view.post(remove)
@@ -610,6 +640,7 @@ class OverlayService : LifecycleService() {
         }
     }
 
+    @Suppress("DEPRECATION")
     private fun openOverlayUi(page: OverlayUiPage) {
         if (overlayUiOpen) {
             if (overlayUiPage == page) return
@@ -633,20 +664,21 @@ class OverlayService : LifecycleService() {
                         onBack = {
                             closeOverlayUi(restoreBubble = true, reopenPanel = true)
                         },
-                        onItemsChange = { items ->
-                            serviceScope.launch { repository.setPanelItems(items) }
+                        onUpdateItems = { transform ->
+                            serviceScope.launch { repository.updatePanelItems(transform) }
                         },
                     )
 
-                    OverlayUiPage.APPS -> AppDrawerScreen(
+                    OverlayUiPage.APPS, OverlayUiPage.SEARCH -> AppDrawerScreen(
                         pickMode = false,
+                        focusSearch = page.focusSearch,
                         onClose = { closeOverlayUi() },
                         onSelect = { entry ->
                             val result = ActionExecutor.perform(
                                 this,
-                                PanelItem(ACTION_APP, entry.packageName),
+                                PanelItem(ActionIds.APP, entry.packageName),
                             )
-                            if (result is dev.luna.easytouch.actions.ActionResult.Success) {
+                            if (result is ActionResult.Success) {
                                 closeOverlayUi()
                             } else {
                                 ActionExecutor.report(this, result)
@@ -660,32 +692,22 @@ class OverlayService : LifecycleService() {
         composeView.isFocusable = true
         composeView.isFocusableInTouchMode = true
 
-        val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+        val params = baseOverlayParams(
+            width = WindowManager.LayoutParams.MATCH_PARENT,
+            height = WindowManager.LayoutParams.MATCH_PARENT,
+            flags = WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-            PixelFormat.TRANSLUCENT,
         ).apply {
-            gravity = Gravity.TOP or Gravity.START
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                layoutInDisplayCutoutMode =
-                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-                fitInsetsTypes = 0
-            } else {
-                layoutInDisplayCutoutMode =
-                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-            }
             // Keep the overlay window stable when the IME appears; the drawer uses
             // imePadding() itself. ADJUST_RESIZE made the drawer flash over Home.
             softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
-            windowAnimations = 0
         }
 
         try {
             windowManager.addView(composeView, params)
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            Log.w(TAG, "Unable to add overlay UI window", error)
+            Toast.makeText(this, R.string.error_overlay_failed, Toast.LENGTH_SHORT).show()
             owner.destroy()
             overlayUiOpen = false
             overlayUiPage = null
@@ -724,7 +746,6 @@ class OverlayService : LifecycleService() {
                 updateBubbleWindow()
                 if (reopenPanel && page == OverlayUiPage.EDITOR) {
                     serviceScope.launch {
-                        delay(180)
                         if (!overlayUiOpen && !panelOpen && bubbleView != null) openPanel()
                     }
                 }
@@ -739,41 +760,45 @@ class OverlayService : LifecycleService() {
 
     private fun performLongPress() {
         val action = currentSettings.longPressAction
-        if (action == ACTION_NONE) return
-        closePanel(immediate = true)
+        if (action == ActionIds.NONE) return
         val item = PanelItem(action)
-        serviceScope.launch {
-            delay(120)
-            ActionExecutor.report(this@OverlayService, ActionExecutor.perform(this@OverlayService, item))
+        closePanel(immediate = true) {
+            serviceScope.launch {
+                ActionExecutor.report(this@OverlayService, ActionExecutor.perform(this@OverlayService, item))
+            }
         }
     }
 
     private fun performFromPanel(item: PanelItem) {
         val spec = Actions.find(item.action)
-        val launchesActivity = item.action == ACTION_APP || when (spec?.type) {
+        val launchesActivity = item.action == ActionIds.APP || when (spec?.type) {
             ActionType.WIFI, ActionType.BLUETOOTH, ActionType.SETTINGS -> true
             else -> false
         }
         if (launchesActivity) {
             val result = ActionExecutor.perform(this, item)
             ActionExecutor.report(this, result)
-            serviceScope.launch {
-                delay(120)
-                closePanel(immediate = true)
-            }
+            if (result is ActionResult.Success) closePanel(immediate = true)
             return
         }
 
-        val isScreenshot = item.action == "screenshot"
-        closePanel(immediate = true)
-        serviceScope.launch {
-            val hideBubbleForCapture = isScreenshot && bubbleView != null
-            if (hideBubbleForCapture) detachBubble()
-            delay(if (isScreenshot) 260 else 120)
-            ActionExecutor.report(this@OverlayService, ActionExecutor.perform(this@OverlayService, item))
-            if (hideBubbleForCapture) {
-                delay(600)
-                updateBubbleWindow()
+        // Back is often pressed repeatedly (e.g. leaving nested screens); keep the
+        // panel open and let the user dismiss it via outside tap or close button.
+        if (spec?.keepPanelOpen == true) {
+            ActionExecutor.report(this, ActionExecutor.perform(this, item))
+            return
+        }
+
+        val isScreenshot = item.action == ActionIds.SCREENSHOT
+        closePanel(immediate = true) {
+            serviceScope.launch {
+                val hideBubbleForCapture = isScreenshot && bubbleView != null
+                if (hideBubbleForCapture) detachBubble()
+                ActionExecutor.report(this@OverlayService, ActionExecutor.perform(this@OverlayService, item))
+                if (hideBubbleForCapture) {
+                    delay(SCREENSHOT_RESTORE_DELAY_MS)
+                    updateBubbleWindow()
+                }
             }
         }
     }
@@ -781,6 +806,7 @@ class OverlayService : LifecycleService() {
     private fun setBubbleHidden(hidden: Boolean) {
         if (bubbleHiddenByUser == hidden) return
         bubbleHiddenByUser = hidden
+        serviceScope.launch { repository.setBubbleHidden(hidden) }
         if (hidden) {
             closeOverlayUi(immediate = true, restoreBubble = false)
             closePanel(immediate = true)

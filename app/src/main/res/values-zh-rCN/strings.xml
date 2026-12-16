@@ -41,7 +41,9 @@
     <string name="permission_required">必需</string>
 
     <string name="panel_section">面板</string>
-    <string name="panel_action_count">%1$d 个动作</string>
+    <plurals name="panel_action_count">
+        <item quantity="other">%1$d 个动作</item>
+    </plurals>
     <string name="panel_edit">编辑面板</string>
     <string name="panel_empty">面板还是空的，先添加几个动作吧。</string>
     <string name="panel_hint">动作按此顺序排列，左右滑动切换页面。</string>
@@ -73,7 +75,9 @@
     <string name="about_version">版本 %1$s</string>
 
     <string name="editor_title">编辑面板</string>
-    <string name="editor_subtitle">最多选择 %1$d 个动作，修改会自动保存。</string>
+    <plurals name="editor_subtitle">
+        <item quantity="other">最多选择 %1$d 个动作，修改会自动保存。</item>
+    </plurals>
     <string name="editor_page">第 %1$d 页</string>
     <string name="editor_add_action">添加动作</string>
     <string name="editor_add_app">应用快捷方式</string>
@@ -85,7 +89,9 @@
     <string name="editor_remove">删除</string>
     <string name="editor_move_up">上移</string>
     <string name="editor_move_down">下移</string>
-    <string name="editor_limit_reached">已达到 %1$d 个动作的上限。</string>
+    <plurals name="editor_limit_reached">
+        <item quantity="other">已达到 %1$d 个动作的上限。</item>
+    </plurals>
     <string name="editor_empty">还没有动作</string>
     <string name="editor_empty_description">添加一个动作，让面板真正有用。</string>
     <string name="editor_close">关闭</string>
@@ -102,7 +108,9 @@
     <string name="drawer_no_results">没有找到应用</string>
     <string name="drawer_no_results_description">换个名字试试。</string>
     <string name="drawer_loading">正在加载应用…</string>
-    <string name="drawer_app_count">%1$d 个应用</string>
+    <plurals name="drawer_app_count">
+        <item quantity="other">%1$d 个应用</item>
+    </plurals>
     <string name="drawer_close">关闭</string>
     <string name="drawer_clear">清除</string>
 
@@ -149,6 +157,8 @@
     <string name="error_accessibility_off">无障碍服务未开启。</string>
     <string name="error_action_failed">动作执行失败。</string>
     <string name="error_app_not_installed">应用未安装。</string>
+    <string name="error_app_open_failed">无法打开应用。</string>
+    <string name="error_overlay_failed">无法显示悬浮窗口。</string>
     <string name="error_no_flashlight">设备没有可用的闪光灯。</string>
     <string name="error_volume_failed">无法调节音量。</string>
     <string name="error_brightness_failed">无法调节亮度。</string>

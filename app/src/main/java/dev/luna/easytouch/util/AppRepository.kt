@@ -3,6 +3,7 @@ package dev.luna.easytouch.util
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.util.LruCache
 import java.text.Collator
 
 data class AppEntry(
@@ -10,7 +11,14 @@ data class AppEntry(
     val label: String,
 )
 
+data class AppMetadata(
+    val label: String?,
+    val installed: Boolean,
+)
+
 object AppRepository {
+
+    private val metadataCache = object : LruCache<String, AppMetadata>(256) {}
 
     @Suppress("DEPRECATION")
     fun loadApps(context: Context): List<AppEntry> {
@@ -31,13 +39,21 @@ object AppRepository {
             .toList()
     }
 
-    fun labelFor(context: Context, packageName: String): String? = runCatching {
-        val info = context.packageManager.getApplicationInfo(packageName, 0)
-        context.packageManager.getApplicationLabel(info).toString()
-    }.getOrNull()
+    fun peekMetadata(packageName: String): AppMetadata? = metadataCache.get(packageName)
 
-    fun isInstalled(context: Context, packageName: String): Boolean = runCatching {
-        context.packageManager.getApplicationInfo(packageName, 0)
-        true
-    }.getOrDefault(false)
+    fun metadata(context: Context, packageName: String): AppMetadata {
+        peekMetadata(packageName)?.let { return it }
+        val packageManager = context.applicationContext.packageManager
+        val info = runCatching { packageManager.getApplicationInfo(packageName, 0) }.getOrNull()
+        val metadata = if (info != null) {
+            AppMetadata(
+                label = runCatching { packageManager.getApplicationLabel(info).toString() }.getOrNull(),
+                installed = true,
+            )
+        } else {
+            AppMetadata(label = null, installed = false)
+        }
+        if (metadata.installed) metadataCache.put(packageName, metadata)
+        return metadata
+    }
 }
