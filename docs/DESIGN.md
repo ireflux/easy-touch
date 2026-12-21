@@ -57,6 +57,7 @@
 - `SYSTEM_ALERT_WINDOW`（悬浮窗）
 - `FOREGROUND_SERVICE` + `FOREGROUND_SERVICE_SPECIAL_USE`（常驻悬浮窗）
 - `POST_NOTIFICATIONS`（前台服务通知）
+- `RECEIVE_BOOT_COMPLETED`（开机或应用更新后，按上次开启状态恢复悬浮窗）
 - `VIBRATE`（触感反馈）
 - `WRITE_SETTINGS`（仅亮度调节需要；可选）
 - `BIND_ACCESSIBILITY_SERVICE`（系统动作；服务声明）
@@ -146,6 +147,7 @@ EasyTouch
 - **显示条件**：服务运行 + 未被用户隐藏 + 无 EasyTouch Activity 在前台 + 屏幕点亮且未锁屏。
 - **隐藏**：面板「隐藏悬浮球」动作；通知变为「显示悬浮球」；主界面也可恢复。
 - **屏幕关闭/锁屏**：移除悬浮窗；亮屏解锁后恢复。
+- **开机/更新后**：若用户上次已开启悬浮窗，开机或应用更新完成后自动恢复前台服务；未开启过或被关闭则不启动。
 - **旋转**：重新计算边界并夹紧位置；若面板打开则关闭面板（避免锚点错位）。
 
 ### 5.2 面板
@@ -243,12 +245,14 @@ app/
 ├── ui/            Theme、MainScreen、PanelEditorScreen、AppDrawerScreen、公共组件
 ├── util/          AppRepository、AppIconCache、Permissions、Haptics
 ├── MainActivity / PanelEditorActivity / BaseActivity
+├── BootReceiver（开机/更新后恢复悬浮窗服务）
 └── EasyTouchApp
 ```
 
 - **UI**：Jetpack Compose + Material 3；无 XML 布局。
 - **状态**：DataStore Preferences（设置 + 面板 JSON）；Compose StateFlow。
 - **悬浮层**：前台服务（specialUse）；WindowManager + ComposeView（面板）；自绘 View（球）。
+- **自启恢复**：`BootReceiver` 监听 `BOOT_COMPLETED`、`MY_PACKAGE_REPLACED` 和厂商 `QUICKBOOT_POWERON`；仅当 `serviceEnabled` 为 true 时启动 `OverlayService`。
 - **系统动作**：AccessibilityService.performGlobalAction；截屏为系统截屏。
 - **手电筒**：CameraManager.setTorchMode，无相机权限。
 - **应用列表**：PackageManager + `<queries>`（MAIN/LAUNCHER），不申请 QUERY_ALL_PACKAGES。
@@ -262,6 +266,7 @@ app/
 - [ ] 安装后无广告、无推送、无网络请求、无第三方统计。
 - [ ] 首次启动能清楚看到三项权限及用途；悬浮窗未授权时不能开启服务。
 - [ ] 悬浮球可拖动、贴边、重启后位置保留。
+- [ ] 开启悬浮窗后重启设备，悬浮球自动恢复；未开启过时重启不启动服务。
 - [ ] 面板从球旁展开，点击空白/关闭按钮关闭；分页正常。
 - [ ] 16 个默认动作全部可用（无障碍开启时）；无障碍关闭时给出明确提示。
 - [ ] 音量/亮度二级页实时生效；亮度无权限时给出授权入口。
@@ -282,5 +287,5 @@ app/
 - 不做相机/自拍：这是相机应用的职责。
 - 不做主题商店/DIY 主题：Material You 已提供个性化，商店是噪音。
 - 不做 Wi-Fi/蓝牙开关：普通应用无法可靠修改，打开系统设置更诚实。
-- 不做开机自启：用户主动开启，避免后台常驻的不可控感。
+- 不做无条件开机自启：仅在用户上次已开启悬浮窗时，开机后恢复前台服务；未开启过不会启动。
 - 不做自动更新：通过用户选择的渠道分发。

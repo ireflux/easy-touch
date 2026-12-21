@@ -232,3 +232,12 @@ Owner feedback: the launcher icon and floating bubble still did not match `easyt
 
 The launcher icon was verified structurally in the built APK (foreground = the 108dp vector, no inset, monochrome = the matching ring/disc). A physical-device pass with both a 66dp and a 72dp launcher mask is still recommended.
 
+## 1.2.4 update (2026-12-21)
+
+- Version bumped to `1.2.4` (`versionCode` 7).
+- Added `RECEIVE_BOOT_COMPLETED` and `BootReceiver`, handling `BOOT_COMPLETED`, `MY_PACKAGE_REPLACED` and the vendor `QUICKBOOT_POWERON` action.
+- The receiver restores `OverlayService` only when the persisted `serviceEnabled` flag is true, so a fresh install or a user-disabled panel stays off.
+- `:app:testDebugUnitTest` — SUCCESS (15 tests, 0 failures).
+- `:app:lintDebug` — 0 errors, 13 warnings (no new warnings from the boot receiver or manifest).
+- `:app:assembleDebug` — SUCCESS.
+- Not yet verified on a physical Android 9 head unit; OEM boot whitelists and sleep-vs-reboot behaviour vary by device.

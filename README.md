@@ -7,6 +7,7 @@ An offline, ad-free floating quick-action panel for Android, reimplemented with 
 - Kotlin + Jetpack Compose + Material 3 (Material You dynamic color on supported devices)
 - No ads, analytics, telemetry, update checker, theme store, or network permission
 - Edge-docked floating bubble with drag, snap-to-edge and position memory
+- Restores the floating panel after reboot or app update when it was left enabled
 - Configurable multi-page panel (up to 40 actions), 4×2 grid with page indicator
 - System actions via AccessibilityService: Home, Back, Recents, notifications, lock screen, screenshot
 - Volume and brightness subpanels, flashlight (no camera permission), app drawer with search and pinned app shortcuts
@@ -75,6 +76,8 @@ Keep `release.jks` local — `*.jks` is git-ignored. Bump `versionCode` and `ver
 4. Turn on **Floating panel**.
 5. Leave EasyTouch: the bubble appears at the screen edge. Tap it to open the panel, or long-press for the configured action.
 
+Once the floating panel has been enabled, EasyTouch restores it after a reboot or app update. After a fresh install (or a force stop), open the app once first — Android does not deliver boot broadcasts until then. On some OEM or car ROMs you may also need to allow EasyTouch in the system's auto-start / background whitelist.
+
 The panel is fully editable: add, remove and reorder up to 40 actions, including app shortcuts picked from the installed-app list. Brightness editing requests **Modify system settings** only when you open the brightness subpanel.
 
 ## Privacy & permissions
@@ -84,6 +87,7 @@ Only the permissions the panel actually uses are declared:
 - `SYSTEM_ALERT_WINDOW` — floating bubble and overlay panel
 - `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_SPECIAL_USE` — keeps the overlay service alive
 - `POST_NOTIFICATIONS` — foreground-service notification
+- `RECEIVE_BOOT_COMPLETED` — restores the floating panel after reboot if it was left enabled
 - `VIBRATE` — haptic feedback
 - `WRITE_SETTINGS` — optional, brightness subpanel only
 - Accessibility service (`BIND_ACCESSIBILITY_SERVICE`) — system actions

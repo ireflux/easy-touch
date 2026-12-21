@@ -13,6 +13,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import java.io.IOException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -93,6 +94,13 @@ class SettingsRepository private constructor(private val appContext: Context) {
     suspend fun setServiceEnabled(enabled: Boolean) = appContext.dataStore.edit {
         it[SERVICE_ENABLED] = enabled
     }
+
+    suspend fun isServiceEnabled(): Boolean = appContext.dataStore.data
+        .catch { error ->
+            if (error is IOException) emit(emptyPreferences()) else throw error
+        }
+        .map { it[SERVICE_ENABLED] ?: false }
+        .first()
 
     suspend fun setBubbleHidden(hidden: Boolean) = appContext.dataStore.edit {
         it[BUBBLE_HIDDEN] = hidden
